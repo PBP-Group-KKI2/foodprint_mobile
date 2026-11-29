@@ -47,7 +47,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
             return const EmptyView(
               icon: Icons.bar_chart_outlined,
               message:
-                  'There are no reports yet, so there is nothing to summarise.',
+                  'There are no reports yet.',
             );
           }
           return ListView(
@@ -57,14 +57,14 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
                 children: [
                   Expanded(
                     child: _StatCard(
-                      label: 'Total reports',
+                      label: 'Total Reports',
                       value: summary.totalReports,
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: _StatCard(
-                      label: 'Resolved',
+                      label: 'Total Resolved Reports',
                       value: summary.resolvedReports,
                     ),
                   ),
@@ -72,22 +72,28 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
               ),
               const SizedBox(height: 12),
               _BreakdownCard(
-                title: 'By waste type',
+                title: 'By Waste Type',
                 items: summary.byWasteType,
                 total: summary.totalReports,
               ),
               const SizedBox(height: 12),
               _BreakdownCard(
-                title: 'By severity',
+                title: 'By Severity',
                 items: summary.bySeverity,
                 total: summary.totalReports,
               ),
               const SizedBox(height: 12),
               _BreakdownCard(
-                title: 'By city',
+                title: 'By City',
                 items: summary.byCity,
                 total: summary.totalReports,
               ),
+              const SizedBox(height: 12),
+              _BreakdownCard(
+                title: 'By District', 
+                items: summary.byDistrict, 
+                total: summary.totalReports
+              )
             ],
           );
         },
