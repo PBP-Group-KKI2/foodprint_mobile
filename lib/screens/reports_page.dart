@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:foodprint_mobile/models/waste_report.dart';
+import 'package:foodprint_mobile/screens/report_detail_page.dart';
 import 'package:foodprint_mobile/services/api_service.dart';
 import 'package:foodprint_mobile/widgets/left_drawer.dart';
 import 'package:foodprint_mobile/widgets/report_card.dart';
@@ -28,6 +29,22 @@ class _ReportsPageState extends State<ReportsPage> {
     });
   }
 
+  Future<void> _refresh() async {
+    _reload();
+    try {
+      await _reports;
+    } catch (_) {
+      // The FutureBuilder already shows the error; nothing else to do here.
+    }
+  }
+
+  void _openReport(WasteReport report) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => ReportDetailPage(report: report)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -49,11 +66,21 @@ class _ReportsPageState extends State<ReportsPage> {
               message: 'No food waste has been reported yet.',
             );
           }
-          return ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: reports.length,
-            separatorBuilder: (context, index) => const SizedBox(height: 12),
-            itemBuilder: (context, index) => ReportCard(report: reports[index]),
+          return RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16),
+              itemCount: reports.length,
+              separatorBuilder: (context, index) => const SizedBox(height: 12),
+              itemBuilder: (context, index) {
+                final report = reports[index];
+                return ReportCard(
+                  report: report,
+                  onTap: () => _openReport(report),
+                );
+              },
+            ),
           );
         },
       ),

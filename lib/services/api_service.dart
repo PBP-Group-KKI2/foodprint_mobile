@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:foodprint_mobile/models/analytics_summary.dart';
 import 'package:foodprint_mobile/models/article.dart';
 import 'package:foodprint_mobile/models/collection_task.dart';
+import 'package:foodprint_mobile/models/report_filters.dart';
 import 'package:foodprint_mobile/models/reward_status.dart';
 import 'package:foodprint_mobile/models/user_profile.dart';
 import 'package:foodprint_mobile/models/waste_report.dart';
@@ -24,14 +25,19 @@ class ApiException implements Exception {
 }
 
 class ApiService {
-  static Future<dynamic> _get(String path) async {
+  static Future<dynamic> _get(
+    String path, {
+    Map<String, String>? query,
+  }) async {
+    var uri = Uri.parse('$baseUrl$path');
+    if (query != null && query.isNotEmpty) {
+      uri = uri.replace(queryParameters: query);
+    }
+
     final http.Response response;
     try {
       response = await http
-          .get(
-            Uri.parse('$baseUrl$path'),
-            headers: {'Accept': 'application/json'},
-          )
+          .get(uri, headers: {'Accept': 'application/json'})
           .timeout(const Duration(seconds: 10));
     } on http.ClientException {
       throw const ApiException(
@@ -66,14 +72,27 @@ class ApiService {
 
   static Future<List<T>> _getList<T>(
     String path,
-    T Function(Map<String, dynamic>) fromJson,
-  ) async {
-    final data = await _get(path) as List<dynamic>;
+    T Function(Map<String, dynamic>) fromJson, {
+    Map<String, String>? query,
+  }) async {
+    final data = await _get(path, query: query) as List<dynamic>;
     return data.map((item) => fromJson(item as Map<String, dynamic>)).toList();
   }
 
-  static Future<List<WasteReport>> fetchReports() =>
-      _getList('/api/v1/reports/', WasteReport.fromJson);
+  // ---------------- Reporting & Mapping ----------------
+
+  static Future<List<WasteReport>> fetchReports([
+    ReportFilters filters = const ReportFilters(),
+  ]) => _getList(
+    '/api/v1/reports/',
+    WasteReport.fromJson,
+    query: filters.toQueryParameters(),
+  );
+
+  static Future<WasteReport> fetchReport(int id) async =>
+      WasteReport.fromJson(await _get('/api/v1/reports/$id/'));
+
+  // ---------------- Other modules ----------------
 
   static Future<List<Article>> fetchArticles() =>
       _getList('/api/v1/learn/articles/', Article.fromJson);
