@@ -102,6 +102,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
   }
 }
 
+/// Create the cards for the KPI (Total Reports & Total Resolved Reports)
 class _StatCard extends StatelessWidget {
   const _StatCard({required this.label, required this.value});
 
@@ -132,6 +133,7 @@ class _StatCard extends StatelessWidget {
   }
 }
 
+/// Create the cards for the waste reports by category
 class _BreakdownCard extends StatelessWidget {
   const _BreakdownCard({
     required this.title,
