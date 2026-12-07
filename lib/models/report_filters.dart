@@ -19,6 +19,20 @@ class ReportFilters {
   final String status;
   final bool mineOnly;
 
+  ReportFilters copyWith({
+    String? query,
+    String? wasteType,
+    String? severity,
+    String? status,
+    bool? mineOnly,
+  }) => ReportFilters(
+    query: query ?? this.query,
+    wasteType: wasteType ?? this.wasteType,
+    severity: severity ?? this.severity,
+    status: status ?? this.status,
+    mineOnly: mineOnly ?? this.mineOnly,
+  );
+
   bool get isEmpty =>
       query.trim().isEmpty &&
       wasteType.isEmpty &&

@@ -21,6 +21,7 @@ class WasteReport {
     this.latitude,
     this.longitude,
     this.isOwner = false,
+    this.canManage = false,
     this.updatedAt,
   });
 
@@ -43,6 +44,9 @@ class WasteReport {
   final double? latitude;
   final double? longitude;
   final bool isOwner;
+
+  /// Owner or staff: may edit and delete this report.
+  final bool canManage;
   final DateTime? updatedAt;
 
   factory WasteReport.fromJson(Map<String, dynamic> json) => WasteReport(
@@ -64,6 +68,8 @@ class WasteReport {
     latitude: (json['latitude'] as num?)?.toDouble(),
     longitude: (json['longitude'] as num?)?.toDouble(),
     isOwner: json['is_owner'] as bool? ?? false,
+    canManage:
+        json['can_manage'] as bool? ?? json['is_owner'] as bool? ?? false,
     updatedAt: json['updated_at'] == null
         ? null
         : DateTime.parse(json['updated_at'] as String),
