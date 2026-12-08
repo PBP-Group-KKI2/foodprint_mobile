@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import 'package:foodprint_mobile/models/analytics_summary.dart';
 import 'package:foodprint_mobile/models/article.dart';
+import 'package:foodprint_mobile/models/article_comment.dart';
 import 'package:foodprint_mobile/models/collection_task.dart';
 import 'package:foodprint_mobile/models/report_filters.dart';
 import 'package:foodprint_mobile/models/reward_status.dart';
@@ -240,10 +241,76 @@ class ApiService {
   static Future<void> deleteReport(int id) =>
       _delete('/api/v1/reports/$id/');
 
-  // ---------------- Other modules ----------------
+  // ---------------- Educational Hub ----------------
 
-  static Future<List<Article>> fetchArticles() =>
-      _getList('/api/v1/learn/articles/', Article.fromJson);
+  static const _articlesPath = '/api/v1/learn/articles/';
+
+  /// Search text and topic, sent only when they are set.
+  static Map<String, String> _articleQuery(String? search, String? category) =>
+      {
+        if (search != null && search.trim().isNotEmpty) 'q': search.trim(),
+        if (category != null && category.isNotEmpty) 'category': category,
+      };
+
+  /// Anyone can read. When signed in, `is_liked` / `is_favorited` /
+  /// `can_manage` describe the signed-in user.
+  static Future<List<Article>> fetchArticles({
+    String? search,
+    String? category,
+  }) => _getList(
+    _articlesPath,
+    Article.fromJson,
+    query: _articleQuery(search, category),
+  );
+
+  /// The signed-in user's saved articles. 401 when signed out.
+  static Future<List<Article>> fetchSavedArticles({
+    String? search,
+    String? category,
+  }) => _getList(
+    '${_articlesPath}saved/',
+    Article.fromJson,
+    query: _articleQuery(search, category),
+  );
+
+  /// Opening an article counts one view on the server.
+  static Future<Article> fetchArticle(int id) async =>
+      Article.fromJson(await _get('$_articlesPath$id/'));
+
+  /// Like or unlike. Returns the article with the new count and state.
+  static Future<Article> toggleArticleLike(int id) async =>
+      Article.fromJson(await _post('$_articlesPath$id/like/', const {}));
+
+  /// Save or unsave. Returns the article with the new count and state.
+  static Future<Article> toggleArticleSave(int id) async =>
+      Article.fromJson(await _post('$_articlesPath$id/favorite/', const {}));
+
+  static Future<List<ArticleComment>> fetchArticleComments(int id) =>
+      _getList('$_articlesPath$id/comments/', ArticleComment.fromJson);
+
+  /// Throws [ApiValidationException] for a bad or duplicate comment and an
+  /// [ApiException] with status 429 while the comment cooldown is running.
+  static Future<ArticleComment> postArticleComment(
+    int id,
+    String content,
+  ) async => ArticleComment.fromJson(
+    await _post('$_articlesPath$id/comments/', {'content': content}),
+  );
+
+  /// `data` holds title, category, summary and content.
+  static Future<Article> createArticle(Map<String, dynamic> data) async =>
+      Article.fromJson(await _post(_articlesPath, data));
+
+  /// Author or staff only. Sends only the fields that are given.
+  static Future<Article> updateArticle(
+    int id,
+    Map<String, dynamic> data,
+  ) async => Article.fromJson(await _patch('$_articlesPath$id/', data));
+
+  /// Author or staff only.
+  static Future<void> deleteArticle(int id) => _delete('$_articlesPath$id/');
+
+  // ---------------- Other modules ----------------
 
   static Future<AnalyticsSummary> fetchAnalyticsSummary() async =>
       AnalyticsSummary.fromJson(await _get('/api/v1/analytics/summary/'));
