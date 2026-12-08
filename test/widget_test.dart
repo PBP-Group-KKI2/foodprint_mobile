@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:foodprint_mobile/main.dart';
 import 'package:foodprint_mobile/modules.dart';
+import 'package:foodprint_mobile/widgets/learn/learn_state_view.dart';
 import 'package:foodprint_mobile/widgets/state_views.dart';
 
 void main() {
@@ -31,7 +32,11 @@ void main() {
 
       expect(find.widgetWithText(AppBar, module.title), findsOneWidget);
       // Real HTTP calls fail inside widget tests, so each page should show its error state.
-      expect(find.byType(ErrorView), findsOneWidget);
+      // The Educational Hub uses its own styled one.
+      expect(
+        find.byWidgetPredicate((w) => w is ErrorView || w is LearnStateView),
+        findsOneWidget,
+      );
     });
   }
 
