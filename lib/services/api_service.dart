@@ -12,6 +12,7 @@ import 'package:foodprint_mobile/models/user_profile.dart';
 import 'package:foodprint_mobile/models/waste_report.dart';
 import 'package:foodprint_mobile/services/api_config.dart';
 import 'package:foodprint_mobile/services/auth_service.dart';
+import 'package:foodprint_mobile/utils/date_format.dart';
 
 class ApiException implements Exception {
   const ApiException(this.statusCode, this.message);
@@ -237,8 +238,7 @@ class ApiService {
   ) async => WasteReport.fromJson(await _patch('/api/v1/reports/$id/', data));
 
   /// Owner or staff only.
-  static Future<void> deleteReport(int id) =>
-      _delete('/api/v1/reports/$id/');
+  static Future<void> deleteReport(int id) => _delete('/api/v1/reports/$id/');
 
   // ---------------- Other modules ----------------
 
@@ -254,6 +254,49 @@ class ApiService {
   static Future<RewardStatus> fetchRewards() async =>
       RewardStatus.fromJson(await _get('/api/v1/rewards/'));
 
-  static Future<List<CollectionTask>> fetchMyTasks() =>
-      _getList('/api/v1/tasks/', CollectionTask.fromJson);
+  // ---------------- Task Dispatch (officials and staff) ----------------
+
+  /// Reports nobody has claimed yet.
+  static Future<List<WasteReport>> fetchPendingReports() =>
+      _getList('/api/v1/tasks/pending/', WasteReport.fromJson);
+
+  /// The signed-in official's open tasks, or the closed ones.
+  static Future<List<CollectionTask>> fetchMyTasks({bool closed = false}) =>
+      _getList(
+        '/api/v1/tasks/',
+        CollectionTask.fromJson,
+        query: closed ? const {'show': 'closed'} : null,
+      );
+
+  static Future<CollectionTask> fetchTask(int id) async =>
+      CollectionTask.fromJson(await _get('/api/v1/tasks/$id/'));
+
+  /// Throws an [ApiException] with code 409 when someone else was faster.
+  static Future<CollectionTask> claimReport(int reportId) async =>
+      CollectionTask.fromJson(
+        await _post('/api/v1/tasks/claim/$reportId/', const {}),
+      );
+
+  /// Throws [ApiValidationException] for a pickup date in the past.
+  static Future<CollectionTask> updateTask(
+    int id, {
+    required String status,
+    required DateTime? scheduledFor,
+    required String notes,
+  }) async => CollectionTask.fromJson(
+    await _patch('/api/v1/tasks/$id/', {
+      'status': status,
+      'scheduled_for': scheduledFor == null ? null : isoDate(scheduledFor),
+      'notes': notes,
+    }),
+  );
+
+  static Future<CollectionTask> closeTask(int id, String closingNote) async =>
+      CollectionTask.fromJson(
+        await _post('/api/v1/tasks/$id/close/', {'closing_note': closingNote}),
+      );
+
+  /// Gives the report back to the pending list.
+  static Future<void> releaseTask(int id) =>
+      _post('/api/v1/tasks/$id/release/', const {});
 }
