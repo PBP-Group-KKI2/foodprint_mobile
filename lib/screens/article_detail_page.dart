@@ -120,7 +120,12 @@ class _ArticleDetailViewState extends State<_ArticleDetailView> {
   /// Like and Save work the same way: one request that flips the state and
   /// answers with the updated article.
   Future<void> _toggle({required bool like}) async {
+    final wasSignedIn = AuthService.isLoggedIn;
     if (!await _signedIn()) return;
+    // A guest who just signed in may have liked or saved this article
+    // before (e.g. on the website). The tap meant "like", so don't undo it.
+    final alreadyDone = like ? _article.isLiked : _article.isFavorited;
+    if (!wasSignedIn && alreadyDone) return;
     setState(() => like ? _liking = true : _saving = true);
     try {
       final updated = like

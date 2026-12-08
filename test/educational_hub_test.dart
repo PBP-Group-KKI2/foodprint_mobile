@@ -36,6 +36,9 @@ class FakeHub {
     },
   ];
 
+  /// How the article looks to the user once they sign in.
+  Map<String, dynamic> afterSignIn = const {};
+
   /// Lets a test answer one kind of request differently.
   http.Response? Function(http.Request request)? override;
 
@@ -76,6 +79,14 @@ class FakeHub {
         return jsonResponse(comment, 201);
       case ('DELETE', '${_articles}7/'):
         return jsonResponse(null, 204);
+      case ('POST', '/api/v1/auth/login/'):
+        // After signing in, the article is fetched again for this user.
+        article = {...article, ...afterSignIn};
+        return jsonResponse({
+          'token': 'abc123',
+          'username': 'reader',
+          'is_staff': false,
+        });
     }
     return jsonResponse({'detail': 'Not found.'}, 404);
   }
@@ -212,6 +223,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(LoginPage), findsOneWidget);
       expect(hub.sent('POST', '${_articles}7/like/'), isEmpty);
+    });
+
+    hubTest('signing in to like keeps an earlier like', (tester, hub) async {
+      // This account already liked the article on the website.
+      hub.afterSignIn = {'is_liked': true, 'like_count': 4};
+      await openDetail(tester, hub);
+
+      await tester.tap(find.text('Like'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).first, 'reader');
+      await tester.enterText(find.byType(TextFormField).last, 'secret');
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LoginPage), findsNothing);
+      expect(hub.sent('POST', '${_articles}7/like/'), isEmpty);
+      expect(find.text('Liked'), findsOneWidget);
     });
 
     hubTest('signed-in user can like an article', (tester, hub) async {
