@@ -7,10 +7,12 @@ import 'package:foodprint_mobile/models/analytics_summary.dart';
 import 'package:foodprint_mobile/models/dashboard_preset.dart';
 import 'package:foodprint_mobile/models/article.dart';
 import 'package:foodprint_mobile/models/collection_task.dart';
+import 'package:foodprint_mobile/models/report_filters.dart';
 import 'package:foodprint_mobile/models/reward_status.dart';
 import 'package:foodprint_mobile/models/user_profile.dart';
 import 'package:foodprint_mobile/models/waste_report.dart';
 import 'package:foodprint_mobile/services/api_config.dart';
+import 'package:foodprint_mobile/services/auth_service.dart';
 
 class ApiException implements Exception {
   const ApiException(this.statusCode, this.message);
@@ -24,12 +26,28 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+/// A 400 response where the server says which fields are wrong,
+/// e.g. {"title": ["Title must be at least 3 characters."]}.
+class ApiValidationException extends ApiException {
+  const ApiValidationException(String message, this.fieldErrors)
+    : super(400, message);
+
+  /// Field name -> error message, ready to show under each form field.
+  final Map<String, String> fieldErrors;
+}
+
 class ApiService {
+  // ---------------- Low-level helpers ----------------
+  // `token` is optional everywhere: when it's left out, the signed-in user's
+  // token from AuthService is sent automatically.
+
   static Map<String, String> _headers({String? token, bool jsonBody = false}) {
+    final effectiveToken = token ?? AuthService.token;
     return {
       'Accept': 'application/json',
       if (jsonBody) 'Content-Type': 'application/json',
-      if (token != null && token.isNotEmpty) 'Authorization': 'Token $token',
+      if (effectiveToken != null && effectiveToken.isNotEmpty)
+        'Authorization': 'Token $effectiveToken',
     };
   }
 
@@ -50,58 +68,113 @@ class ApiService {
       );
     }
   }
-  
-  static Future<dynamic> _get(String path, {String? token}) async {
-    final response = await _send(
-      () => http.get(
-        Uri.parse('$baseUrl$path'),
-        headers: _headers(token: token),
-      ),
-    );
 
-    if (response.statusCode != 200) {
-      throw ApiException(response.statusCode, _errorMessage(response));
+  static dynamic _decode(http.Response response) {
+    if (response.bodyBytes.isEmpty) return null;
+    try {
+      return jsonDecode(utf8.decode(response.bodyBytes));
+    } on FormatException {
+      return null;
     }
-    return jsonDecode(utf8.decode(response.bodyBytes));
+  }
+
+  static String _errorMessage(http.Response response) {
+    final body = _decode(response);
+    if (body is Map && body['detail'] is String) {
+      return body['detail'] as String;
+    }
+    return 'Request failed (HTTP ${response.statusCode}).';
+  }
+
+  /// Turns DRF's {"field": ["message", ...]} into {"field": "message"}.
+  static Map<String, String> fieldErrorsFrom(Object? body) {
+    if (body is! Map) return const {};
+    final errors = <String, String>{};
+    body.forEach((key, value) {
+      if (key == 'detail') return;
+      if (value is List && value.isNotEmpty) {
+        errors['$key'] = value.map((message) => '$message').join(' ');
+      } else if (value is String) {
+        errors['$key'] = value;
+      }
+    });
+    return errors;
+  }
+
+  /// Throws an [ApiException] for any response that isn't 2xx.
+  static void _check(http.Response response) {
+    final code = response.statusCode;
+    if (code >= 200 && code < 300) return;
+
+    final message = _errorMessage(response);
+
+    // The server no longer knows our token (e.g. the database was reset).
+    if ((code == 401 || code == 403) &&
+        AuthService.isLoggedIn &&
+        message.toLowerCase().contains('token')) {
+      AuthService.clear();
+    }
+
+    if (code == 400) {
+      final fieldErrors = fieldErrorsFrom(_decode(response));
+      if (fieldErrors.isNotEmpty) {
+        throw ApiValidationException(
+          fieldErrors['non_field_errors'] ??
+              'Please fix the highlighted fields.',
+          fieldErrors,
+        );
+      }
+    }
+    throw ApiException(code, message);
+  }
+
+  static Future<dynamic> _get(
+    String path, {
+    Map<String, String>? query,
+    String? token,
+  }) async {
+    var uri = Uri.parse('$baseUrl$path');
+    if (query != null && query.isNotEmpty) {
+      uri = uri.replace(queryParameters: query);
+    }
+    final response = await _send(
+      () => http.get(uri, headers: _headers(token: token)),
+    );
+    _check(response);
+    return _decode(response);
   }
 
   static Future<dynamic> _post(
     String path,
     Map<String, dynamic> body, {
-      String? token,
+    String? token,
   }) async {
-      final response = await _send(
-        () => http.post(
-          Uri.parse('$baseUrl$path'),
-          headers: _headers(token: token, jsonBody: true),
-          body: jsonEncode(body),
-        ),
-      );
-
-      if (response.statusCode != 200 && response.statusCode != 201) {
-        throw ApiException(response.statusCode, _errorMessage(response));
-      }
-      return jsonDecode(utf8.decode(response.bodyBytes));
-    }
+    final response = await _send(
+      () => http.post(
+        Uri.parse('$baseUrl$path'),
+        headers: _headers(token: token, jsonBody: true),
+        body: jsonEncode(body),
+      ),
+    );
+    _check(response);
+    return _decode(response);
+  }
 
   static Future<dynamic> _patch(
     String path,
     Map<String, dynamic> body, {
-      String? token,
+    String? token,
   }) async {
-      final response = await _send(
-        () => http.patch(
-          Uri.parse('$baseUrl$path'),
-          headers: _headers(token: token, jsonBody: true),
-          body: jsonEncode(body),
-        ),
-      );
-
-      if (response.statusCode != 200) {
-        throw ApiException(response.statusCode, _errorMessage(response));
-      }
-      return jsonDecode(utf8.decode(response.bodyBytes));
-    } 
+    final response = await _send(
+      () => http.patch(
+        Uri.parse('$baseUrl$path'),
+        headers: _headers(token: token, jsonBody: true),
+        body: jsonEncode(body),
+      ),
+    );
+    _check(response);
+    return _decode(response);
+  }
 
   static Future<void> _delete(String path, {String? token}) async {
     final response = await _send(
@@ -110,43 +183,65 @@ class ApiService {
         headers: _headers(token: token),
       ),
     );
-
-    if (response.statusCode != 200 && response.statusCode != 204) {
-      throw ApiException(response.statusCode, _errorMessage(response));
-    }
-  }
-
-  static String _errorMessage(http.Response response) {
-    final fallback = 'Request failed (HTTP ${response.statusCode}).';
-    try {
-      final body = jsonDecode(utf8.decode(response.bodyBytes));
-      if (body is Map && body['detail'] is String) {
-        return body['detail'] as String;
-      }
-    } on FormatException {
-      return fallback;
-    }
-    return fallback;
+    _check(response);
   }
 
   static Future<List<T>> _getList<T>(
     String path,
     T Function(Map<String, dynamic>) fromJson, {
+    Map<String, String>? query,
     String? token,
   }) async {
-    final data = await _get(path, token: token) as List<dynamic>;
+    final data = await _get(path, query: query, token: token) as List<dynamic>;
     return data.map((item) => fromJson(item as Map<String, dynamic>)).toList();
   }
 
-  static Future<List<WasteReport>> fetchReports() =>
-      _getList('/api/v1/reports/', WasteReport.fromJson);
+  // ---------------- Sign in / sign out (used by AuthService) ----------------
 
-  static Future<List<Article>> fetchArticles() =>
-      _getList('/api/v1/learn/articles/', Article.fromJson);
+  static Future<Map<String, dynamic>> requestLogin(
+    String username,
+    String password,
+  ) async {
+    // token: '' means "send no Authorization header" for the login itself.
+    final data = await _post('/api/v1/auth/login/', {
+      'username': username,
+      'password': password,
+    }, token: '');
+    return data as Map<String, dynamic>;
+  }
 
-  // ===========
-  //  Analytics
-  // ===========
+  static Future<void> requestLogout(String token) async {
+    await _post('/api/v1/auth/logout/', const {}, token: token);
+  }
+
+  // ---------------- Reporting & Mapping ----------------
+
+  static Future<List<WasteReport>> fetchReports([
+    ReportFilters filters = const ReportFilters(),
+  ]) => _getList(
+    '/api/v1/reports/',
+    WasteReport.fromJson,
+    query: filters.toQueryParameters(),
+  );
+
+  static Future<WasteReport> fetchReport(int id) async =>
+      WasteReport.fromJson(await _get('/api/v1/reports/$id/'));
+
+  /// Needs a signed-in user. Throws [ApiValidationException] for bad input.
+  static Future<WasteReport> createReport(Map<String, dynamic> data) async =>
+      WasteReport.fromJson(await _post('/api/v1/reports/', data));
+
+  /// Owner or staff only. Sends only the fields that are given.
+  static Future<WasteReport> updateReport(
+    int id,
+    Map<String, dynamic> data,
+  ) async => WasteReport.fromJson(await _patch('/api/v1/reports/$id/', data));
+
+  /// Owner or staff only.
+  static Future<void> deleteReport(int id) => _delete('/api/v1/reports/$id/');
+
+  // ---------------- Analytics ----------------
+
   static Future<AnalyticsSummary> fetchAnalyticsSummary({
     int? presetId,
     String? city,
@@ -155,63 +250,66 @@ class ApiService {
     String? severity,
     String? token,
   }) async {
-    final queryParams = <String, String>{};
-
+    final query = <String, String>{};
     if (presetId != null) {
-      queryParams['preset'] = presetId.toString();
+      query['preset'] = '$presetId';
     } else {
       if (city != null && city.trim().isNotEmpty) {
-        queryParams['city'] = city.trim();
+        query['city'] = city.trim();
       }
       if (district != null && district.trim().isNotEmpty) {
-        queryParams['district'] = district.trim();
+        query['district'] = district.trim();
       }
       if (wasteType != null && wasteType.trim().isNotEmpty) {
-        queryParams['waste_type'] = wasteType.trim();
+        query['waste_type'] = wasteType.trim();
       }
       if (severity != null && severity.trim().isNotEmpty) {
-        queryParams['severity'] = severity.trim();
+        query['severity'] = severity.trim();
       }
     }
-
-    final path = Uri(
-      path: '/api/v1/analytics/summary/',
-      queryParameters: queryParams.isEmpty ? null : queryParams,
-    ).toString();
-
     return AnalyticsSummary.fromJson(
-      await _get(path, token: token) as Map<String, dynamic>,
+      await _get(
+        '/api/v1/analytics/summary/',
+        query: query.isEmpty ? null : query,
+        token: token,
+      ) as Map<String, dynamic>,
     );
   }
 
   static Future<List<DashboardPreset>> fetchPresets({String? token}) =>
-      _getList('/api/v1/analytics/presets/', DashboardPreset.fromJson,
-          token: token);
+      _getList(
+        '/api/v1/analytics/presets/',
+        DashboardPreset.fromJson,
+        token: token,
+      );
 
   static Future<DashboardPreset> createPreset(
     DashboardPreset preset, {
     String? token,
-  }) async =>
-      DashboardPreset.fromJson(
-        await _post('/api/v1/analytics/presets/', preset.toJson(), token: token)
-            as Map<String, dynamic>,
-      );
+  }) async => DashboardPreset.fromJson(
+    await _post('/api/v1/analytics/presets/', preset.toJson(), token: token)
+        as Map<String, dynamic>,
+  );
 
   static Future<DashboardPreset> updatePreset(
     int id,
     DashboardPreset preset, {
     String? token,
-  }) async =>
-      DashboardPreset.fromJson(
-        await _patch(
-          '/api/v1/analytics/presets/$id/',
-          preset.toJson(),
-          token: token,
-        ) as Map<String, dynamic>,
-      );
+  }) async => DashboardPreset.fromJson(
+    await _patch(
+      '/api/v1/analytics/presets/$id/',
+      preset.toJson(),
+      token: token,
+    ) as Map<String, dynamic>,
+  );
 
   static Future<void> deletePreset(int id, {String? token}) =>
       _delete('/api/v1/analytics/presets/$id/', token: token);
+
+  // ---------------- Other modules ----------------
+
+  static Future<List<Article>> fetchArticles() =>
+      _getList('/api/v1/learn/articles/', Article.fromJson);
 
   static Future<UserProfile> fetchProfile() async =>
       UserProfile.fromJson(await _get('/api/v1/profile/'));
