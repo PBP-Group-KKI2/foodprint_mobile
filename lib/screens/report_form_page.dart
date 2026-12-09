@@ -1,8 +1,8 @@
-import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
 
-import 'package:foodprint_mobile/models/waste_report.dart';
 import 'package:foodprint_mobile/models/reward_status.dart';
+import 'package:foodprint_mobile/models/waste_report.dart';
 import 'package:foodprint_mobile/screens/location_picker_page.dart';
 import 'package:foodprint_mobile/services/api_service.dart';
 import 'package:foodprint_mobile/services/geocoding_service.dart';
@@ -14,7 +14,7 @@ ValueNotifier<int> userPointsNotifier = ValueNotifier<int>(0);
 
 class ReportFormPage extends StatefulWidget {
   const ReportFormPage({super.key, this.report, this.initialLocation});
-  
+
   /// The report to edit; null means "new report".
   final WasteReport? report;
 
@@ -43,9 +43,9 @@ class _ReportFormPageState extends State<ReportFormPage> {
   bool _submitting = false;
   Map<String, String> _serverErrors = const {};
 
-  bool get _isEdit => widget.report != null;
+  RewardStatus? _rewardStatus;
 
-  late RewardStatus rs;
+  bool get _isEdit => widget.report != null;
 
   @override
   void initState() {
@@ -67,6 +67,19 @@ class _ReportFormPageState extends State<ReportFormPage> {
       _location = widget.initialLocation;
       _lookingUpArea = true;
       _lookUpArea(widget.initialLocation!);
+    }
+
+    _loadRewardStatus();
+  }
+
+  Future<void> _loadRewardStatus() async {
+    try {
+      final status = await ApiService.fetchRewards();
+      if (!mounted) return;
+      setState(() => _rewardStatus = status);
+      userPointsNotifier.value = status.userPoints;
+    } catch (_) {
+      // Leave _rewardStatus null in tests or offline states; fallback handles points.
     }
   }
 
@@ -144,6 +157,13 @@ class _ReportFormPageState extends State<ReportFormPage> {
           ? await ApiService.updateReport(widget.report!.id, data)
           : await ApiService.createReport(data);
       if (!mounted) return;
+
+      if (!_isEdit) {
+        final earned = _rewardStatus?.pointsPerReport ?? 10;
+        final basePoints = _rewardStatus?.userPoints ?? userPointsNotifier.value;
+        userPointsNotifier.value = basePoints + earned;
+      }
+
       Navigator.pop(context, saved);
     } on ApiValidationException catch (error) {
       if (!mounted) return;
@@ -325,10 +345,7 @@ class _ReportFormPageState extends State<ReportFormPage> {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: FilledButton.icon(
-            onPressed: () {
-              _submitting ? null : _submit;
-              addPoints(userPoints: rs.userPoints, pointsPerReport: rs.pointsPerReport);
-              },
+            onPressed: _submitting ? null : _submit,
             icon: _submitting
                 ? const SizedBox(
                     width: 18,
