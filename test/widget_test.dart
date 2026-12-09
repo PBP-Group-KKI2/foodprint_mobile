@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import 'package:foodprint_mobile/main.dart';
 import 'package:foodprint_mobile/modules.dart';
@@ -15,7 +15,8 @@ void main() {
     }
   });
 
-  for (final module in appModules) {
+  // Task Dispatch asks to sign in first; tasks_page_test.dart checks it.
+  for (final module in appModules.where((m) => m.title != 'Task Dispatch')) {
     testWidgets('drawer opens the ${module.title} page', (tester) async {
       await tester.pumpWidget(const FoodPrintApp());
 

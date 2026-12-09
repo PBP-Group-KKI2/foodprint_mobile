@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import 'package:foodprint_mobile/services/api_service.dart';
 import 'package:foodprint_mobile/theme/app_theme.dart';
@@ -20,11 +20,7 @@ class EmptyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _MessageView(
-      icon: icon,
-      title: 'Nothing here yet',
-      message: message,
-    );
+    return MessageView(icon: icon, title: 'Nothing here yet', message: message);
   }
 }
 
@@ -38,7 +34,7 @@ class ErrorView extends StatelessWidget {
   Widget build(BuildContext context) {
     final error = this.error;
     if (error is ApiException && error.needsLogin) {
-      return const _MessageView(
+      return const MessageView(
         icon: Icons.lock_outline,
         title: 'Sign in required',
         message:
@@ -46,7 +42,7 @@ class ErrorView extends StatelessWidget {
             'Signing in from the mobile app is not available yet.',
       );
     }
-    return _MessageView(
+    return MessageView(
       icon: Icons.cloud_off_outlined,
       title: 'Something went wrong',
       message: error is ApiException
@@ -61,8 +57,9 @@ class ErrorView extends StatelessWidget {
   }
 }
 
-class _MessageView extends StatelessWidget {
-  const _MessageView({
+class MessageView extends StatelessWidget {
+  const MessageView({
+    super.key,
     required this.icon,
     required this.title,
     required this.message,

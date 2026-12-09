@@ -24,7 +24,7 @@ This repository holds the Flutter mobile app. It talks to the existing FoodPrint
 
 | Module | Mobile page | What it covers |
 | :--- | :--- | :--- |
-| Reporting & Mapping | Waste Reports | Lists waste reports with their type, severity, status and location. Create, edit and delete are available in the API. |
+| Reporting & Mapping | Waste Reports | Lists waste reports as cards or as severity-coloured pins on an OpenStreetMap map, with search and type/severity/status filters. Signed-in users can post a report (pick the spot on the map; city and district fill in automatically) and edit or delete their own. Staff can manage any report. |
 | Profile | Profile | Shows the signed-in user's username, role, email, points and rank. The email and rank visibility can be updated. |
 | Reward System | Rewards | Shows points, current rank, the next rank, the points still needed, and the points earned per report. Rank visibility can be toggled. |
 | Educational Hub | Educational Hub | Lists articles with category, excerpt, author, likes, comments and views. Articles can be created, edited, deleted, liked, saved and commented on. |
@@ -68,6 +68,8 @@ The Django project now has a REST API under `/api/v1/`. It is built with Django 
 
 | Module | Method and path | Access |
 | :--- | :--- | :--- |
+| Mobile sign-in | `POST /api/v1/auth/login/` | Anyone. Returns a token for `Authorization: Token <key>`. |
+| | `POST /api/v1/auth/logout/` | Signed in (token) |
 | Reporting & Mapping | `GET, POST /api/v1/reports/` | Anyone can read. Only signed-in users can create. |
 | | `GET, PUT, PATCH, DELETE /api/v1/reports/<id>/` | Anyone can read. Only the owner or staff can change. |
 | Profile | `GET, PATCH /api/v1/profile/` | Signed in |
