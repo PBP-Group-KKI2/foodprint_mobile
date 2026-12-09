@@ -10,6 +10,7 @@ This repository holds the Flutter mobile app. It talks to the existing FoodPrint
 - API documentation (Swagger): https://delitha-theodora-foodprint.pws.cs.ui.ac.id/api/docs/ (ReDoc: `/api/redoc/`)
 - Django repository: https://github.com/PBP-Group-KKI2/foodprint
 - APK download: https://github.com/PBP-Group-KKI2/foodprint_mobile/releases/latest
+- Promo video: https://youtu.be/d8jN6w01Kb0
 
 ---
 
@@ -188,6 +189,7 @@ GitHub Actions runs the same two commands on every pull request.
   - Educational Hub (clickable flow, page "04 — Prototype & Flows"): https://www.figma.com/design/YhBHWR2GkBsFA9nxRpUpa3/Design-System-%7C-FoodPrint?node-id=152-3593
   - Website design system: https://www.figma.com/design/YhBHWR2GkBsFA9nxRpUpa3/Design-System-%7C-FoodPrint?m=auto&t=FHjPyd1u4x7syHwU-1
 - **APK download:** https://github.com/PBP-Group-KKI2/foodprint_mobile/releases/latest
+- **Promo video:** https://youtu.be/d8jN6w01Kb0
 - **API documentation:** https://delitha-theodora-foodprint.pws.cs.ui.ac.id/api/docs/
 
 ---
