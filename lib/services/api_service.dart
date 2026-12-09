@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'package:foodprint_mobile/models/analytics_summary.dart';
+import 'package:foodprint_mobile/models/dashboard_preset.dart';
 import 'package:foodprint_mobile/models/article.dart';
 import 'package:foodprint_mobile/models/collection_task.dart';
 import 'package:foodprint_mobile/models/report_filters.dart';
@@ -254,16 +255,78 @@ class ApiService {
   ) async => WasteReport.fromJson(await _patch('/api/v1/reports/$id/', data));
 
   /// Owner or staff only.
-  static Future<void> deleteReport(int id) =>
-      _delete('/api/v1/reports/$id/');
+  static Future<void> deleteReport(int id) => _delete('/api/v1/reports/$id/');
+
+  // ---------------- Analytics ----------------
+
+  static Future<AnalyticsSummary> fetchAnalyticsSummary({
+    int? presetId,
+    String? city,
+    String? district,
+    String? wasteType,
+    String? severity,
+    String? token,
+  }) async {
+    final query = <String, String>{};
+    if (presetId != null) {
+      query['preset'] = '$presetId';
+    } else {
+      if (city != null && city.trim().isNotEmpty) {
+        query['city'] = city.trim();
+      }
+      if (district != null && district.trim().isNotEmpty) {
+        query['district'] = district.trim();
+      }
+      if (wasteType != null && wasteType.trim().isNotEmpty) {
+        query['waste_type'] = wasteType.trim();
+      }
+      if (severity != null && severity.trim().isNotEmpty) {
+        query['severity'] = severity.trim();
+      }
+    }
+    return AnalyticsSummary.fromJson(
+      await _get(
+        '/api/v1/analytics/summary/',
+        query: query.isEmpty ? null : query,
+        token: token,
+      ) as Map<String, dynamic>,
+    );
+  }
+
+  static Future<List<DashboardPreset>> fetchPresets({String? token}) =>
+      _getList(
+        '/api/v1/analytics/presets/',
+        DashboardPreset.fromJson,
+        token: token,
+      );
+
+  static Future<DashboardPreset> createPreset(
+    DashboardPreset preset, {
+    String? token,
+  }) async => DashboardPreset.fromJson(
+    await _post('/api/v1/analytics/presets/', preset.toJson(), token: token)
+        as Map<String, dynamic>,
+  );
+
+  static Future<DashboardPreset> updatePreset(
+    int id,
+    DashboardPreset preset, {
+    String? token,
+  }) async => DashboardPreset.fromJson(
+    await _patch(
+      '/api/v1/analytics/presets/$id/',
+      preset.toJson(),
+      token: token,
+    ) as Map<String, dynamic>,
+  );
+
+  static Future<void> deletePreset(int id, {String? token}) =>
+      _delete('/api/v1/analytics/presets/$id/', token: token);
 
     // ---------------- Other modules ----------------
 
   static Future<List<Article>> fetchArticles() =>
       _getList('/api/v1/learn/articles/', Article.fromJson);
-
-  static Future<AnalyticsSummary> fetchAnalyticsSummary() async =>
-      AnalyticsSummary.fromJson(await _get('/api/v1/analytics/summary/'));
 
   static Future<UserProfile> fetchProfile() async =>
       UserProfile.fromJson(await _get('/api/v1/profile/'));

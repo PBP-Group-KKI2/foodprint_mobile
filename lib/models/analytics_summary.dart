@@ -15,6 +15,7 @@ class AnalyticsSummary {
     required this.byWasteType,
     required this.bySeverity,
     required this.byCity,
+    required this.byDistrict,
   });
 
   final int totalReports;
@@ -22,6 +23,7 @@ class AnalyticsSummary {
   final List<CountItem> byWasteType;
   final List<CountItem> bySeverity;
   final List<CountItem> byCity;
+  final List<CountItem> byDistrict;
 
   factory AnalyticsSummary.fromJson(Map<String, dynamic> json) =>
       AnalyticsSummary(
@@ -30,6 +32,7 @@ class AnalyticsSummary {
         byWasteType: _counts(json['by_waste_type']),
         bySeverity: _counts(json['by_severity']),
         byCity: _counts(json['by_city']),
+        byDistrict: _counts(json['by_district']),
       );
 
   static List<CountItem> _counts(dynamic items) => (items as List<dynamic>)
