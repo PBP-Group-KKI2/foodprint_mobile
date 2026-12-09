@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'package:foodprint_mobile/models/analytics_summary.dart';
+import 'package:foodprint_mobile/models/dashboard_preset.dart';
 import 'package:foodprint_mobile/models/article.dart';
 import 'package:foodprint_mobile/models/article_comment.dart';
 import 'package:foodprint_mobile/models/collection_task.dart';
@@ -13,6 +14,7 @@ import 'package:foodprint_mobile/models/user_profile.dart';
 import 'package:foodprint_mobile/models/waste_report.dart';
 import 'package:foodprint_mobile/services/api_config.dart';
 import 'package:foodprint_mobile/services/auth_service.dart';
+import 'package:foodprint_mobile/utils/date_format.dart';
 
 class ApiException implements Exception {
   const ApiException(this.statusCode, this.message);
@@ -210,6 +212,23 @@ class ApiService {
     return data as Map<String, dynamic>;
   }
 
+    static Future<Map<String, dynamic>> requestRegister(
+    String username,
+    String email,
+    String password, {
+      String role = 'USERS',
+    }
+  ) async {
+    final data = await _post('/api/v1/auth/register/', {
+      'username': username,
+      'email': email,
+      'password': password,
+      'role': role,
+    }, token: '');
+    return data as Map<String, dynamic>;
+  }
+
+
   static Future<void> requestLogout(String token) async {
     await _post('/api/v1/auth/logout/', const {}, token: token);
   }
@@ -238,8 +257,73 @@ class ApiService {
   ) async => WasteReport.fromJson(await _patch('/api/v1/reports/$id/', data));
 
   /// Owner or staff only.
-  static Future<void> deleteReport(int id) =>
-      _delete('/api/v1/reports/$id/');
+  static Future<void> deleteReport(int id) => _delete('/api/v1/reports/$id/');
+
+  // ---------------- Analytics ----------------
+
+  static Future<AnalyticsSummary> fetchAnalyticsSummary({
+    int? presetId,
+    String? city,
+    String? district,
+    String? wasteType,
+    String? severity,
+    String? token,
+  }) async {
+    final query = <String, String>{};
+    if (presetId != null) {
+      query['preset'] = '$presetId';
+    } else {
+      if (city != null && city.trim().isNotEmpty) {
+        query['city'] = city.trim();
+      }
+      if (district != null && district.trim().isNotEmpty) {
+        query['district'] = district.trim();
+      }
+      if (wasteType != null && wasteType.trim().isNotEmpty) {
+        query['waste_type'] = wasteType.trim();
+      }
+      if (severity != null && severity.trim().isNotEmpty) {
+        query['severity'] = severity.trim();
+      }
+    }
+    return AnalyticsSummary.fromJson(
+      await _get(
+        '/api/v1/analytics/summary/',
+        query: query.isEmpty ? null : query,
+        token: token,
+      ) as Map<String, dynamic>,
+    );
+  }
+
+  static Future<List<DashboardPreset>> fetchPresets({String? token}) =>
+      _getList(
+        '/api/v1/analytics/presets/',
+        DashboardPreset.fromJson,
+        token: token,
+      );
+
+  static Future<DashboardPreset> createPreset(
+    DashboardPreset preset, {
+    String? token,
+  }) async => DashboardPreset.fromJson(
+    await _post('/api/v1/analytics/presets/', preset.toJson(), token: token)
+        as Map<String, dynamic>,
+  );
+
+  static Future<DashboardPreset> updatePreset(
+    int id,
+    DashboardPreset preset, {
+    String? token,
+  }) async => DashboardPreset.fromJson(
+    await _patch(
+      '/api/v1/analytics/presets/$id/',
+      preset.toJson(),
+      token: token,
+    ) as Map<String, dynamic>,
+  );
+
+  static Future<void> deletePreset(int id, {String? token}) =>
+      _delete('/api/v1/analytics/presets/$id/', token: token);
 
   // ---------------- Educational Hub ----------------
 
@@ -312,15 +396,70 @@ class ApiService {
 
   // ---------------- Other modules ----------------
 
-  static Future<AnalyticsSummary> fetchAnalyticsSummary() async =>
-      AnalyticsSummary.fromJson(await _get('/api/v1/analytics/summary/'));
-
   static Future<UserProfile> fetchProfile() async =>
       UserProfile.fromJson(await _get('/api/v1/profile/'));
+
+  static Future<UserProfile> updateProfile({
+    String? email,
+    bool? showEmail,
+    bool? showRank,
+  }) async {
+    final payload = <String, dynamic>{};
+    if (email != null) payload['email'] = email;
+    if (showEmail != null) payload['show_email'] = showEmail;
+    if (showRank != null) payload['show_rank'] = showRank;
+
+    final data = await _patch('/api/v1/profile/', payload);
+    return UserProfile.fromJson(data as Map<String, dynamic>);
+  }
 
   static Future<RewardStatus> fetchRewards() async =>
       RewardStatus.fromJson(await _get('/api/v1/rewards/'));
 
-  static Future<List<CollectionTask>> fetchMyTasks() =>
-      _getList('/api/v1/tasks/', CollectionTask.fromJson);
+  // ---------------- Task Dispatch (officials and staff) ----------------
+
+  /// Reports nobody has claimed yet.
+  static Future<List<WasteReport>> fetchPendingReports() =>
+      _getList('/api/v1/tasks/pending/', WasteReport.fromJson);
+
+  /// The signed-in official's open tasks, or the closed ones.
+  static Future<List<CollectionTask>> fetchMyTasks({bool closed = false}) =>
+      _getList(
+        '/api/v1/tasks/',
+        CollectionTask.fromJson,
+        query: closed ? const {'show': 'closed'} : null,
+      );
+
+  static Future<CollectionTask> fetchTask(int id) async =>
+      CollectionTask.fromJson(await _get('/api/v1/tasks/$id/'));
+
+  /// Throws an [ApiException] with code 409 when someone else was faster.
+  static Future<CollectionTask> claimReport(int reportId) async =>
+      CollectionTask.fromJson(
+        await _post('/api/v1/tasks/claim/$reportId/', const {}),
+      );
+
+  /// Throws [ApiValidationException] for a pickup date in the past.
+  static Future<CollectionTask> updateTask(
+    int id, {
+    required String status,
+    required DateTime? scheduledFor,
+    required String notes,
+  }) async => CollectionTask.fromJson(
+    await _patch('/api/v1/tasks/$id/', {
+      'status': status,
+      'scheduled_for': scheduledFor == null ? null : isoDate(scheduledFor),
+      'notes': notes,
+    }),
+  );
+
+  static Future<CollectionTask> closeTask(int id, String closingNote) async =>
+      CollectionTask.fromJson(
+        await _post('/api/v1/tasks/$id/close/', {'closing_note': closingNote}),
+      );
+
+  /// Gives the report back to the pending list.
+  static Future<void> releaseTask(int id) =>
+      _post('/api/v1/tasks/$id/release/', const {});
 }
+

@@ -1,8 +1,9 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import 'package:foodprint_mobile/services/api_service.dart';
 import 'package:foodprint_mobile/services/auth_service.dart';
 import 'package:foodprint_mobile/theme/app_theme.dart';
+import 'package:foodprint_mobile/screens/register_page.dart';
 
 /// Signs in with a FoodPrint website account.
 /// Pops with `true` when the sign-in worked.
@@ -48,7 +49,7 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Sign in')),
+      appBar: AppBar(title: const Text('Log in')),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -57,7 +58,7 @@ class _LoginPageState extends State<LoginPage> {
             const Icon(Icons.lock_outline, size: 48, color: AppColors.green600),
             const SizedBox(height: 12),
             Text(
-              'Sign in with your FoodPrint account',
+              'Log in with your FoodPrint account',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium,
             ),
@@ -102,15 +103,36 @@ class _LoginPageState extends State<LoginPage> {
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Sign in'),
+                  : const Text('Log in'),
             ),
             const SizedBox(height: 16),
-            const Text(
-              'No account yet? Register on the FoodPrint website, '
-              'then sign in here.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.inkSoft),
-            ),
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                const Text(
+                  "Don't have an account? ",
+                  style: TextStyle(color: AppColors.inkSoft),
+                ),
+                TextButton(
+                  onPressed: () async {
+                    final registered = await Navigator.push<bool>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const RegisterPage(),
+                      ),
+                    );
+                    if (registered == true && context.mounted) {
+                      Navigator.pop(context, true);
+                    }
+                  },
+                  child: const Text(
+                    'Sign up',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            )
           ],
         ),
       ),

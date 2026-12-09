@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import 'package:foodprint_mobile/models/waste_report.dart';
 import 'package:foodprint_mobile/screens/login_page.dart';
@@ -89,7 +89,7 @@ void main() {
   testWidgets('login page asks for username and password', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: LoginPage()));
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
     await tester.pumpAndSettle();
 
     expect(find.text('Enter your username.'), findsOneWidget);

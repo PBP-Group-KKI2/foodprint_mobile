@@ -10,10 +10,15 @@ class AuthService {
   static String? _token;
   static String? _username;
   static bool _isStaff = false;
+  static bool _isDispatcher = false;
 
   static String? get token => _token;
   static String? get username => _username;
   static bool get isStaff => _isStaff;
+
+  /// Officials and staff: they may open Task Dispatch.
+  static bool get isDispatcher => _isDispatcher;
+
   static bool get isLoggedIn => _token != null;
 
   static Future<void> login(String username, String password) async {
@@ -21,6 +26,7 @@ class AuthService {
     _token = data['token'] as String;
     _username = data['username'] as String;
     _isStaff = data['is_staff'] as bool? ?? false;
+    _isDispatcher = data['is_dispatcher'] as bool? ?? false;
   }
 
   static Future<void> logout() async {
@@ -39,5 +45,6 @@ class AuthService {
     _token = null;
     _username = null;
     _isStaff = false;
+    _isDispatcher = false;
   }
 }

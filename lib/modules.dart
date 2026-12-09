@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import 'package:foodprint_mobile/screens/analytics_page.dart';
 import 'package:foodprint_mobile/screens/articles_page.dart';
