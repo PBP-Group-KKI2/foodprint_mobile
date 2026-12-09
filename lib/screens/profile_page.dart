@@ -5,6 +5,8 @@ import 'package:foodprint_mobile/services/api_service.dart';
 import 'package:foodprint_mobile/theme/app_theme.dart';
 import 'package:foodprint_mobile/widgets/left_drawer.dart';
 import 'package:foodprint_mobile/widgets/state_views.dart';
+import 'package:foodprint_mobile/screens/login_page.dart';
+import 'package:foodprint_mobile/services/auth_service.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -17,12 +19,10 @@ class _ProfilePageState extends State<ProfilePage> {
   late Future<UserProfile> _profile;
 
   @override
-void initState() {
-  super.initState();
-  _profile = ApiService.fetchProfile();
-}
-
-
+  void initState() {
+    super.initState();
+    _profile = ApiService.fetchProfile();
+  }
 
   Future<void> _reload() async {
     setState(() {
@@ -30,12 +30,127 @@ void initState() {
     });
   }
 
+  Future<void> _openLogin() async {
+    final signedIn = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (context) => const LoginPage()),
+    );
+    if (signedIn == true) {
+      _reload();
+    }
+  }
+
+  Future<void> _openEditDialog(UserProfile currentProfile) async {
+    final emailController = TextEditingController(text: currentProfile.email);
+    bool showEmail = currentProfile.showEmail;
+    bool showRank = currentProfile.showRank;
+    bool saving = false;
+    String? errorMessage;
+
+    final updated = await showDialog<UserProfile>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Edit Profile'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: emailController,
+                decoration: const InputDecoration(
+                  labelText: 'Email',
+                  border: OutlineInputBorder(),
+                ),
+                keyboardType: TextInputType.emailAddress,
+              ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Show email'),
+                value: showEmail,
+                onChanged: saving
+                    ? null
+                    : (val) => setDialogState(() => showEmail = val),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Show rank'),
+                value: showRank,
+                onChanged: saving
+                    ? null
+                    : (val) => setDialogState(() => showRank = val),
+              ),
+              if (errorMessage != null)
+                Text(
+                  errorMessage!,
+                  style: const TextStyle(color: AppColors.severityHigh),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      setDialogState(() {
+                        saving = true;
+                        errorMessage = null;
+                      });
+                      try {
+                        final result = await ApiService.updateProfile(
+                          email: emailController.text.trim(),
+                          showEmail: showEmail,
+                          showRank: showRank,
+                        );
+                        if (dialogContext.mounted) {
+                          Navigator.pop(dialogContext, result);
+                        }
+                      } on ApiException catch (e) {
+                        setDialogState(() {
+                          saving = false;
+                          errorMessage = e.message;
+                        });
+                      }
+                    },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    emailController.dispose();
+    if (updated != null && mounted) {
+      setState(() => _profile = Future.value(updated));
+    }
+  }
+
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Profile'),
         actions: [
+          if (!AuthService.isLoggedIn)
+            TextButton.icon(
+              onPressed: _openLogin,
+              icon: const Icon(Icons.login),
+              label: const Text('Sign in'),
+            )
+          else
+          IconButton(
+              icon: const Icon(Icons.logout),
+              tooltip: 'Sign out',
+              onPressed: () async {
+                await AuthService.logout();
+                _reload();
+              },
+            ),
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Refresh Profile',
@@ -184,11 +299,18 @@ void initState() {
                           ),
                         ),
                         subtitle: Text(
-                          profile.email.isEmpty ? 'Not set' : profile.email,
+                          !profile.showEmail 
+                              ? 'Hidden' 
+                              : (profile.email.isEmpty ? 'Not set' : profile.email),
                           style: const TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
                           ),
+                        ),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.edit_outlined),
+                          tooltip: 'Edit Profile',
+                          onPressed: () => _openEditDialog(profile),
                         ),
                       ),
                     ],
