@@ -5,8 +5,7 @@ class DashboardPreset {
     this.city,
     this.district,
     this.wasteType,
-    this.severity,
-    this.createdAt,
+    this.severity
   });
 
   final int id;
@@ -15,7 +14,6 @@ class DashboardPreset {
   final String? district;
   final String? wasteType;
   final String? severity;
-  final DateTime? createdAt;
 
   factory DashboardPreset.fromJson(Map<String, dynamic> json) =>
     DashboardPreset(
@@ -24,10 +22,7 @@ class DashboardPreset {
       city: json['city'] as String?,
       district: json['district'] as String?,
       wasteType: json['waste_type'] as String?,
-      severity: json['severity'] as String?,
-      createdAt: json['created_at'] != null
-        ? DateTime.tryParse(json['created_at'] as String)
-        : null,
+      severity: json['severity'] as String?
     );
 
   Map<String, dynamic> toJson() => {
