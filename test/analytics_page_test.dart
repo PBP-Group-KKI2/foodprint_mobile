@@ -251,7 +251,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Saved Presets'), findsOneWidget);
-        expect(find.text('Sign in'), findsOneWidget);
+        expect(find.text('Log in'), findsOneWidget);
       }, () => client);
     });
 

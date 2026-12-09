@@ -148,7 +148,7 @@ class _ReportFormPageState extends State<ReportFormPage> {
       if (!mounted) return;
       _showMessage(
         error.needsLogin
-            ? 'You need to sign in again before saving.'
+            ? 'You need to log in again before saving.'
             : error.message,
       );
     } finally {
