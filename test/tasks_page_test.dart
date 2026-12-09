@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import 'package:foodprint_mobile/main.dart';
 import 'package:foodprint_mobile/screens/task_close_page.dart';
@@ -196,7 +196,7 @@ void main() {
       find.widgetWithText(TextFormField, 'Password'),
       'secret',
     );
-    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
     await tester.pumpAndSettle();
   }
 
