@@ -89,7 +89,7 @@ void main() {
   testWidgets('login page asks for username and password', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: LoginPage()));
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
     await tester.pumpAndSettle();
 
     expect(find.text('Enter your username.'), findsOneWidget);

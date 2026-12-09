@@ -196,7 +196,7 @@ void main() {
       find.widgetWithText(TextFormField, 'Password'),
       'secret',
     );
-    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
     await tester.pumpAndSettle();
   }
 
