@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 // Same palette as the FoodPrint website (static/css/styles.css).
 class AppColors {

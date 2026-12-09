@@ -251,6 +251,51 @@ class ApiService {
   static Future<UserProfile> fetchProfile() async =>
       UserProfile.fromJson(await _get('/api/v1/profile/'));
 
+    static Future<dynamic> _patch(String path, Map<String, dynamic> body) async {
+    final http.Response response;
+    try {
+      response = await http
+          .patch(
+            Uri.parse('$baseUrl$path'),
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 10));
+    } on http.ClientException {
+      throw const ApiException(
+        0,
+        'Cannot reach the FoodPrint server at $baseUrl.',
+      );
+    } on TimeoutException {
+      throw const ApiException(
+        0,
+        'The FoodPrint server took too long to answer.',
+      );
+    }
+
+    if (response.statusCode != 200) {
+      throw ApiException(response.statusCode, _errorMessage(response));
+    }
+    return jsonDecode(utf8.decode(response.bodyBytes));
+  }
+
+  static Future<UserProfile> updateProfile({
+    String? email,
+    bool? showEmail,
+    bool? showRank,
+  }) async {
+    final payload = <String, dynamic>{};
+    if (email != null) payload['email'] = email;
+    if (showEmail != null) payload['show_email'] = showEmail;
+    if (showRank != null) payload['show_rank'] = showRank;
+
+    final data = await _patch('/api/v1/profile/', payload);
+    return UserProfile.fromJson(data as Map<String, dynamic>);
+  }
+
   static Future<RewardStatus> fetchRewards() async =>
       RewardStatus.fromJson(await _get('/api/v1/rewards/'));
 

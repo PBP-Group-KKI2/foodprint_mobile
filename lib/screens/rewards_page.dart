@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import 'package:foodprint_mobile/models/reward_status.dart';
 import 'package:foodprint_mobile/services/api_service.dart';
