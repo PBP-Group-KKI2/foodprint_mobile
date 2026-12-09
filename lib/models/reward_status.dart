@@ -29,7 +29,7 @@ class RewardStatus {
       pointsPerReport: (map['points_per_report'] as num?)?.toInt() ?? 5,
       nextRank: map['next_rank'] as String?,
       scoreUpperbound: (map['points_to_next_rank'] as num?)?.toInt() ?? 0,
-      color: (map['color'] as Color),
+      color: map['color'] is Color ? map['color'] as Color : null,
     );
   }
 }
