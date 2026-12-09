@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import 'package:foodprint_mobile/screens/analytics_page.dart';
 import 'package:foodprint_mobile/screens/articles_page.dart';
@@ -22,14 +22,14 @@ class AppModule {
   final Widget page;
 }
 
-const List<AppModule> appModules = [
-  AppModule(
+final List<AppModule> appModules = [
+  const AppModule(
     title: 'Waste Reports',
     icon: Icons.place_outlined,
     color: AppColors.green600,
     page: ReportsPage(),
   ),
-  AppModule(
+  const AppModule(
     title: 'Profile',
     icon: Icons.person_outline,
     color: AppColors.green700,
@@ -38,22 +38,22 @@ const List<AppModule> appModules = [
   AppModule(
     title: 'Rewards',
     icon: Icons.emoji_events_outlined,
-    color: AppColors.amber,
+    color: const Color.fromARGB(255, 175, 171, 39),
     page: RewardsPage(),
   ),
-  AppModule(
+  const AppModule(
     title: 'Educational Hub',
     icon: Icons.menu_book_outlined,
     color: AppColors.green800,
     page: ArticlesPage(),
   ),
-  AppModule(
+  const AppModule(
     title: 'Analytics',
     icon: Icons.bar_chart_outlined,
     color: AppColors.green500,
     page: AnalyticsPage(),
   ),
-  AppModule(
+  const AppModule(
     title: 'Task Dispatch',
     icon: Icons.local_shipping_outlined,
     color: AppColors.green900,
