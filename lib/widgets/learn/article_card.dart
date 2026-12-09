@@ -9,6 +9,33 @@ import 'package:foodprint_mobile/widgets/learn/learn_badges.dart';
 /// "1 like", "3 comments".
 String plural(int count, String word) => '$count $word${count == 1 ? '' : 's'}';
 
+/// The title flies from the card to the article page (a Hero animation).
+Object articleTitleHeroTag(int id) => 'article-title-$id';
+
+/// The article title as a Hero. Material keeps the text style intact while
+/// it is in flight between the two pages.
+class ArticleTitleHero extends StatelessWidget {
+  const ArticleTitleHero({
+    super.key,
+    required this.article,
+    required this.style,
+  });
+
+  final Article article;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    return Hero(
+      tag: articleTitleHeroTag(article.id),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Text(article.title, style: style),
+      ),
+    );
+  }
+}
+
 /// One article in the list, like the card on the website.
 class ArticleCard extends StatelessWidget {
   const ArticleCard({super.key, required this.article, required this.onTap});
@@ -50,7 +77,7 @@ class ArticleCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              Text(article.title, style: LearnText.cardTitle),
+              ArticleTitleHero(article: article, style: LearnText.cardTitle),
               const SizedBox(height: 8),
               Text(
                 article.excerpt,

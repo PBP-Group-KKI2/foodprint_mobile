@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,7 @@ import 'package:foodprint_mobile/screens/article_form_page.dart';
 import 'package:foodprint_mobile/screens/articles_page.dart';
 import 'package:foodprint_mobile/screens/login_page.dart';
 import 'package:foodprint_mobile/services/auth_service.dart';
+import 'package:foodprint_mobile/state/article_store.dart';
 import 'package:foodprint_mobile/theme/app_theme.dart';
 import 'package:foodprint_mobile/widgets/learn/learn_state_view.dart';
 
@@ -42,12 +44,17 @@ class FakeHub {
   /// Lets a test answer one kind of request differently.
   http.Response? Function(http.Request request)? override;
 
+  /// When set, answers wait for it: lets a test look at the screen while a
+  /// request is still on its way.
+  Future<void>? gate;
+
   Iterable<http.Request> sent(String method, String path) => requests.where(
     (request) => request.method == method && request.url.path == path,
   );
 
   Future<http.Response> handle(http.Request request) async {
     requests.add(request);
+    if (gate != null) await gate;
     final custom = override?.call(request);
     if (custom != null) return custom;
 
@@ -120,6 +127,50 @@ Future<void> show(WidgetTester tester, Widget page) async {
 Future<void> openDetail(WidgetTester tester, FakeHub hub) =>
     show(tester, ArticleDetailPage(article: Article.fromJson(hub.article)));
 
+/// Shows [page] on top of an empty page, so it can be left with Back.
+Future<void> pushPage(WidgetTester tester, Widget page) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: appTheme,
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => page),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('open'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> doubleTap(WidgetTester tester, Finder finder) async {
+  await tester.tap(finder);
+  await tester.pump(const Duration(milliseconds: 50));
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+/// Fills the article form with a valid title, topic and text.
+Future<void> fillArticleForm(WidgetTester tester) async {
+  final fields = find.byType(TextFormField);
+  await tester.enterText(fields.first, 'Composting rice at home');
+  await tester.enterText(
+    fields.last,
+    'Cooked rice can go in a hot compost bin.\n\n'
+    'Keep it covered so it does not attract pests.',
+  );
+  await tester.tap(find.byType(DropdownButtonFormField<String>));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Composting').last);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   group('article list', () {
     hubTest('shows the articles from the API', (tester, hub) async {
@@ -191,6 +242,63 @@ void main() {
       expect(find.text('1 article'), findsOneWidget);
     });
 
+    hubTest('searches as you type, once typing pauses', (tester, hub) async {
+      await show(tester, const ArticlesPage());
+      final loaded = hub.sent('GET', _articles).length;
+
+      for (final text in ['r', 'ri', 'ric', 'rice']) {
+        await tester.enterText(find.byType(TextField), text);
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      // Still typing: nothing sent yet.
+      expect(hub.sent('GET', _articles), hasLength(loaded));
+
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      final searches = hub.sent('GET', _articles).skip(loaded);
+      expect(searches.map((request) => request.url.queryParameters['q']), [
+        'rice',
+      ]);
+    });
+
+    hubTest('likes on the article page show in the list without reloading', (
+      tester,
+      hub,
+    ) async {
+      await tester.runAsync(signIn);
+      await show(tester, const ArticlesPage());
+      expect(find.text('12 Oct 2026 · 3 likes · 2 comments'), findsOneWidget);
+
+      await tester.tap(find.text('How to tell compostable scraps apart'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Like'));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(find.text('12 Oct 2026 · 4 likes · 2 comments'), findsOneWidget);
+      expect(hub.sent('GET', _articles), hasLength(1));
+    });
+
+    hubTest('shows two columns of cards on a tablet', (tester, hub) async {
+      tester.view.physicalSize = const Size(1024, 1600);
+      hub.override = (request) =>
+          request.method == 'GET' && request.url.path == _articles
+          ? jsonResponse([
+              hub.article,
+              {...hub.article, 'id': 8, 'title': 'Sorting at the market'},
+            ])
+          : null;
+      await show(tester, const ArticlesPage());
+
+      final first = tester.getTopLeft(
+        find.text('How to tell compostable scraps apart'),
+      );
+      final second = tester.getTopLeft(find.text('Sorting at the market'));
+      expect(second.dy, first.dy);
+      expect(second.dx, greaterThan(first.dx));
+    });
+
     hubTest('Saved and Write ask a guest to log in', (tester, hub) async {
       await show(tester, const ArticlesPage());
 
@@ -252,6 +360,48 @@ void main() {
       expect(hub.sent('POST', '${_articles}7/like/'), hasLength(1));
       expect(find.text('Liked'), findsOneWidget);
       expect(find.text('4'), findsOneWidget);
+    });
+
+    hubTest('a like shows at once and is put back if the server refuses', (
+      tester,
+      hub,
+    ) async {
+      await tester.runAsync(signIn);
+      await openDetail(tester, hub);
+      final answer = Completer<void>();
+      hub.gate = answer.future;
+      hub.override = (request) => request.method == 'POST'
+          ? jsonResponse({'detail': 'Server is down.'}, 500)
+          : null;
+
+      await tester.tap(find.text('Like'));
+      await tester.pump();
+      await tester.pump();
+      // The server hasn't answered yet, but the like is already shown.
+      expect(find.text('Liked'), findsOneWidget);
+      expect(find.text('4'), findsOneWidget);
+
+      answer.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Liked'), findsNothing);
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('Server is down.'), findsOneWidget);
+    });
+
+    hubTest('double-tapping the article likes it, but never un-likes', (
+      tester,
+      hub,
+    ) async {
+      await tester.runAsync(signIn);
+      await openDetail(tester, hub);
+
+      await doubleTap(tester, find.text('Second paragraph.'));
+      expect(hub.sent('POST', '${_articles}7/like/'), hasLength(1));
+      expect(find.text('Liked'), findsOneWidget);
+
+      await doubleTap(tester, find.text('Second paragraph.'));
+      expect(hub.sent('POST', '${_articles}7/like/'), hasLength(1));
+      expect(find.text('Liked'), findsOneWidget);
     });
 
     hubTest('comment box checks length, cooldown and posts', (
@@ -344,7 +494,7 @@ void main() {
     hubTest('checks the fields before sending', (tester, hub) async {
       await show(tester, const ArticleFormPage());
 
-      await tester.tap(find.text('Publish article'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Preview'));
       await tester.pumpAndSettle();
 
       expect(find.text('Enter a title.'), findsOneWidget);
@@ -369,6 +519,8 @@ void main() {
         find.byType(TextFormField).last,
         'Fruit peels and coffee grounds are fine in a home compost bin.',
       );
+      await tester.tap(find.widgetWithText(FilledButton, 'Preview'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Save changes'));
       await tester.pumpAndSettle();
 
@@ -377,6 +529,101 @@ void main() {
       expect(
         find.text('You already published an article with this title.'),
         findsOneWidget,
+      );
+    });
+
+    hubTest('previews the article, then publishes it', (tester, hub) async {
+      await tester.runAsync(signIn);
+      hub.override = (request) =>
+          request.method == 'POST' && request.url.path == _articles
+          ? jsonResponse(hub.article, 201)
+          : null;
+      await pushPage(tester, const ArticleFormPage());
+      await fillArticleForm(tester);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Preview'));
+      await tester.pumpAndSettle();
+      // The article as readers will see it; nothing sent yet.
+      expect(find.text('Composting rice at home'), findsOneWidget);
+      expect(
+        find.text('Keep it covered so it does not attract pests.'),
+        findsOneWidget,
+      );
+      expect(find.text('By reader'), findsOneWidget);
+      expect(hub.requests, isEmpty);
+
+      await tester.tap(find.text('Publish article'));
+      await tester.pumpAndSettle();
+      final post = hub.sent('POST', _articles).single;
+      expect(jsonDecode(post.body), {
+        'title': 'Composting rice at home',
+        'category': 'COMPOSTING',
+        'summary': '',
+        'content':
+            'Cooked rice can go in a hot compost bin.\n\n'
+            'Keep it covered so it does not attract pests.',
+      });
+      expect(find.byType(ArticleFormPage), findsNothing);
+    });
+
+    hubTest('asks before throwing away what was written', (tester, hub) async {
+      await pushPage(tester, const ArticleFormPage());
+
+      // Nothing written yet: Back just leaves.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(ArticleFormPage), findsNothing);
+
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await fillArticleForm(tester);
+
+      // Back from the preview returns to the form.
+      await tester.tap(find.widgetWithText(FilledButton, 'Preview'));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Write an article'), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard this article?'), findsOneWidget);
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ArticleFormPage), findsOneWidget);
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ArticleFormPage), findsNothing);
+      expect(hub.requests, isEmpty);
+    });
+  });
+
+  group('article store', () {
+    test('drops an answer that arrives after a newer one', () async {
+      final slow = Completer<void>();
+      await http.runWithClient(
+        () async {
+          final store = ArticleStore();
+          final first = store.search('old');
+          final second = store.search('new');
+          await second;
+          slow.complete();
+          await first;
+
+          expect(store.query, 'new');
+          expect(store.articles!.single.title, 'new');
+          store.dispose();
+        },
+        () => MockClient((request) async {
+          final query = request.url.queryParameters['q']!;
+          if (query == 'old') await slow.future;
+          return jsonResponse([
+            articleJson({'title': query}),
+          ]);
+        }),
       );
     });
   });

@@ -8,6 +8,13 @@ const Map<String, String> articleCategories = {
   'COMMUNITY': 'Community & policy',
 };
 
+/// Plain-text paragraphs; authors separate them with a blank line.
+List<String> splitParagraphs(String text) => text
+    .split(RegExp(r'\n\s*\n'))
+    .map((paragraph) => paragraph.trim())
+    .where((paragraph) => paragraph.isNotEmpty)
+    .toList();
+
 /// One Educational Hub article, as sent by `/api/v1/learn/articles/`.
 class Article {
   const Article({
@@ -65,12 +72,44 @@ class Article {
   /// True when the author changed the article after publishing it.
   bool get wasEdited => updatedAt.difference(createdAt).inMinutes >= 1;
 
+  /// This article as it will look once a Like (or Save) tap goes through.
+  /// Used to update the screen straight away, before the server answers.
+  Article withToggled({required bool like}) {
+    if (!like) return copyWith(isFavorited: !isFavorited);
+    return copyWith(
+      isLiked: !isLiked,
+      likeCount: isLiked ? likeCount - 1 : likeCount + 1,
+    );
+  }
+
+  Article copyWith({
+    int? likeCount,
+    int? commentCount,
+    bool? isLiked,
+    bool? isFavorited,
+  }) => Article(
+    id: id,
+    title: title,
+    category: category,
+    categoryLabel: categoryLabel,
+    summary: summary,
+    excerpt: excerpt,
+    content: content,
+    author: author,
+    authorRoleLabel: authorRoleLabel,
+    views: views,
+    likeCount: likeCount ?? this.likeCount,
+    favoriteCount: favoriteCount,
+    commentCount: commentCount ?? this.commentCount,
+    isLiked: isLiked ?? this.isLiked,
+    isFavorited: isFavorited ?? this.isFavorited,
+    canManage: canManage,
+    createdAt: createdAt,
+    updatedAt: updatedAt,
+  );
+
   /// Plain-text paragraphs; authors separate them with a blank line.
-  List<String> get paragraphs => content
-      .split(RegExp(r'\n\s*\n'))
-      .map((paragraph) => paragraph.trim())
-      .where((paragraph) => paragraph.isNotEmpty)
-      .toList();
+  List<String> get paragraphs => splitParagraphs(content);
 
   factory Article.fromJson(Map<String, dynamic> json) {
     final createdAt = DateTime.parse(json['created_at'] as String);

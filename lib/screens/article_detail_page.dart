@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import 'package:foodprint_mobile/models/article.dart';
 import 'package:foodprint_mobile/models/article_comment.dart';
 import 'package:foodprint_mobile/screens/article_form_page.dart';
 import 'package:foodprint_mobile/services/api_service.dart';
 import 'package:foodprint_mobile/services/auth_service.dart';
+import 'package:foodprint_mobile/state/article_store.dart';
 import 'package:foodprint_mobile/theme/app_theme.dart';
 import 'package:foodprint_mobile/theme/learn_theme.dart';
 import 'package:foodprint_mobile/utils/date_format.dart';
@@ -24,6 +26,10 @@ String? validateComment(String? value) {
 
 /// One article: the text, Like / Save, and the comments.
 /// The author (or staff) also gets Edit and Delete in the ⋮ menu.
+///
+/// Like and Save change on screen straight away and are put back if the
+/// server refuses. Double-tapping the article likes it. When opened from the
+/// list, every change is passed to the list's [ArticleStore].
 class ArticleDetailPage extends StatelessWidget {
   const ArticleDetailPage({super.key, required this.article});
 
@@ -47,7 +53,11 @@ class _ArticleDetailView extends StatefulWidget {
 
 enum _MenuAction { edit, delete }
 
-class _ArticleDetailViewState extends State<_ArticleDetailView> {
+/// Text never gets wider than this on tablets.
+const double _readingWidth = 720;
+
+class _ArticleDetailViewState extends State<_ArticleDetailView>
+    with SingleTickerProviderStateMixin {
   final _commentFormKey = GlobalKey<FormState>();
   final _commentController = TextEditingController();
 
@@ -55,6 +65,31 @@ class _ArticleDetailViewState extends State<_ArticleDetailView> {
   late Future<List<ArticleComment>> _comments;
   bool _liking = false;
   bool _saving = false;
+
+  /// The list's store, when the page was opened from the list.
+  ArticleStore? _store;
+
+  /// The heart that pops over the article on a double tap.
+  late final AnimationController _heart = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 700),
+  );
+  late final Animation<double> _heartScale = TweenSequence([
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 0.4,
+        end: 1.15,
+      ).chain(CurveTween(curve: Curves.easeOut)),
+      weight: 35,
+    ),
+    TweenSequenceItem(tween: Tween(begin: 1.15, end: 1.0), weight: 15),
+    TweenSequenceItem(tween: ConstantTween(1.0), weight: 50),
+  ]).animate(_heart);
+  late final Animation<double> _heartOpacity = TweenSequence([
+    TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.0), weight: 20),
+    TweenSequenceItem(tween: ConstantTween(1.0), weight: 50),
+    TweenSequenceItem(tween: Tween(begin: 1.0, end: 0.0), weight: 30),
+  ]).animate(_heart);
   bool _posting = false;
   bool _deleting = false;
 
@@ -65,6 +100,7 @@ class _ArticleDetailViewState extends State<_ArticleDetailView> {
   void initState() {
     super.initState();
     _article = widget.article;
+    _store = Provider.of<ArticleStore?>(context, listen: false);
     _comments = ApiService.fetchArticleComments(_article.id);
     _loadArticle();
   }
@@ -72,10 +108,17 @@ class _ArticleDetailViewState extends State<_ArticleDetailView> {
   @override
   void dispose() {
     _commentController.dispose();
+    _heart.dispose();
     super.dispose();
   }
 
   void _showMessage(String message) => showLearnMessage(context, message);
+
+  /// Shows [article] here and in the list.
+  void _setArticle(Article article) {
+    if (mounted) setState(() => _article = article);
+    _store?.update(article);
+  }
 
   String _messageFor(Object error) =>
       error is ApiException ? error.message : 'Something went wrong: $error';
@@ -84,8 +127,7 @@ class _ArticleDetailViewState extends State<_ArticleDetailView> {
   Future<void> _loadArticle() async {
     try {
       final fresh = await ApiService.fetchArticle(_article.id);
-      if (!mounted) return;
-      setState(() => _article = fresh);
+      _setArticle(fresh);
     } catch (error) {
       if (!mounted) return;
       _showMessage(_messageFor(error));
@@ -118,27 +160,40 @@ class _ArticleDetailViewState extends State<_ArticleDetailView> {
   }
 
   /// Like and Save work the same way: one request that flips the state and
-  /// answers with the updated article.
+  /// answers with the updated article. The screen flips first (optimistic
+  /// update); if the request fails, the article is put back as it was.
   Future<void> _toggle({required bool like}) async {
+    // One request at a time per button.
+    if (like ? _liking : _saving) return;
     final wasSignedIn = AuthService.isLoggedIn;
     if (!await _signedIn()) return;
     // A guest who just signed in may have liked or saved this article
     // before (e.g. on the website). The tap meant "like", so don't undo it.
     final alreadyDone = like ? _article.isLiked : _article.isFavorited;
     if (!wasSignedIn && alreadyDone) return;
-    setState(() => like ? _liking = true : _saving = true);
+
+    final before = _article;
+    like ? _liking = true : _saving = true;
+    _setArticle(before.withToggled(like: like));
     try {
-      final updated = like
-          ? await ApiService.toggleArticleLike(_article.id)
-          : await ApiService.toggleArticleSave(_article.id);
-      if (!mounted) return;
-      setState(() => _article = updated);
+      _setArticle(
+        like
+            ? await ApiService.toggleArticleLike(before.id)
+            : await ApiService.toggleArticleSave(before.id),
+      );
     } catch (error) {
-      if (!mounted) return;
-      _showMessage(_messageFor(error));
+      _setArticle(before);
+      if (mounted) _showMessage(_messageFor(error));
     } finally {
-      if (mounted) setState(() => like ? _liking = false : _saving = false);
+      like ? _liking = false : _saving = false;
     }
+  }
+
+  /// Double tap on the article: like it (never un-like), with a heart.
+  Future<void> _likeByDoubleTap() async {
+    if (AuthService.isLoggedIn) _heart.forward(from: 0);
+    if (AuthService.isLoggedIn && _article.isLiked) return;
+    await _toggle(like: true);
   }
 
   Future<void> _postComment() async {
@@ -156,6 +211,7 @@ class _ArticleDetailViewState extends State<_ArticleDetailView> {
       _commentController.clear();
       FocusScope.of(context).unfocus();
       _reloadComments();
+      _setArticle(_article.copyWith(commentCount: _article.commentCount + 1));
       _showMessage('Comment posted.');
     } on ApiValidationException catch (error) {
       // e.g. "You just posted this comment."
@@ -190,7 +246,7 @@ class _ArticleDetailViewState extends State<_ArticleDetailView> {
       ),
     );
     if (updated == null || !mounted) return;
-    setState(() => _article = updated);
+    _setArticle(updated);
     _showMessage('Article updated.');
   }
 
@@ -204,6 +260,7 @@ class _ArticleDetailViewState extends State<_ArticleDetailView> {
     setState(() => _deleting = true);
     try {
       await ApiService.deleteArticle(_article.id);
+      _store?.remove(_article.id);
       if (!mounted) return;
       _showMessage('Article deleted.');
       Navigator.pop(context);
@@ -260,59 +317,103 @@ class _ArticleDetailViewState extends State<_ArticleDetailView> {
               )
             : null,
       ),
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
-          children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: LearnBadge(article.categoryLabel),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final side = width > _readingWidth + 40
+              ? (width - _readingWidth) / 2
+              : 20.0;
+          return RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(side, 20, side, 40),
+              children: [
+                _buildArticle(article),
+                const SizedBox(height: 24),
+                const Divider(),
+                const SizedBox(height: 12),
+                _buildReactions(),
+                const SizedBox(height: 12),
+                const Divider(),
+                const SizedBox(height: 24),
+                _buildComments(),
+              ],
             ),
-            const SizedBox(height: 12),
-            Text(article.title, style: LearnText.articleTitle),
-            const SizedBox(height: 12),
-            AuthorLine(
-              prefix: 'By ',
-              author: article.author,
-              role: article.authorRoleLabel,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              [
-                formatDate(article.createdAt),
-                plural(article.views, 'view'),
-                if (article.wasEdited) 'edited',
-              ].join(' · '),
-              style: LearnText.small,
-            ),
-            if (article.summary.isNotEmpty) ...[
-              const SizedBox(height: 16),
+          );
+        },
+      ),
+    );
+  }
+
+  /// The article itself. Double-tap anywhere on it to like it.
+  Widget _buildArticle(Article article) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onDoubleTap: _likeByDoubleTap,
+      child: Stack(
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: LearnBadge(article.categoryLabel),
+              ),
+              const SizedBox(height: 12),
+              ArticleTitleHero(article: article, style: LearnText.articleTitle),
+              const SizedBox(height: 12),
+              AuthorLine(
+                prefix: 'By ',
+                author: article.author,
+                role: article.authorRoleLabel,
+              ),
+              const SizedBox(height: 4),
               Text(
-                article.summary,
-                style: const TextStyle(
-                  fontSize: 18,
-                  height: 1.5,
-                  color: AppColors.inkSoft,
+                [
+                  formatDate(article.createdAt),
+                  plural(article.views, 'view'),
+                  if (article.wasEdited) 'edited',
+                ].join(' · '),
+                style: LearnText.small,
+              ),
+              if (article.summary.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Text(
+                  article.summary,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    height: 1.5,
+                    color: AppColors.inkSoft,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 8),
+              for (final paragraph in article.paragraphs)
+                Padding(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: Text(paragraph, style: LearnText.article),
+                ),
+            ],
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Center(
+                child: FadeTransition(
+                  opacity: _heartOpacity,
+                  child: ScaleTransition(
+                    scale: _heartScale,
+                    child: const Icon(
+                      Icons.favorite,
+                      key: Key('double-tap-heart'),
+                      size: 96,
+                      color: AppColors.green600,
+                    ),
+                  ),
                 ),
               ),
-            ],
-            const SizedBox(height: 8),
-            for (final paragraph in article.paragraphs)
-              Padding(
-                padding: const EdgeInsets.only(top: 16),
-                child: Text(paragraph, style: LearnText.article),
-              ),
-            const SizedBox(height: 24),
-            const Divider(),
-            const SizedBox(height: 12),
-            _buildReactions(),
-            const SizedBox(height: 12),
-            const Divider(),
-            const SizedBox(height: 24),
-            _buildComments(),
-          ],
-        ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -332,7 +433,7 @@ class _ArticleDetailViewState extends State<_ArticleDetailView> {
                 activeLabel: 'Liked',
                 count: article.likeCount,
                 active: article.isLiked,
-                loading: _liking,
+                loading: false,
                 onPressed: () => _toggle(like: true),
               ),
             ),
@@ -344,11 +445,16 @@ class _ArticleDetailViewState extends State<_ArticleDetailView> {
                 label: 'Save',
                 activeLabel: 'Saved',
                 active: article.isFavorited,
-                loading: _saving,
+                loading: false,
                 onPressed: () => _toggle(like: false),
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Tip: double-tap the article to like it.',
+          style: LearnText.caption,
         ),
         if (!AuthService.isLoggedIn) ...[
           const SizedBox(height: 8),
