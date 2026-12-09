@@ -78,3 +78,4 @@ RewardStatus resolveRankFromScore(int score) {
     color: Colors.yellow,
   );
 }
+//a+b=c
