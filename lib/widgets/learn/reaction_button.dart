@@ -5,6 +5,8 @@ import 'package:foodprint_mobile/theme/app_theme.dart';
 /// Like / Save pill. Three looks, as in the design system:
 /// default (outlined), active (green tint, filled icon) and loading
 /// (faded with a spinner while the request is running).
+/// Switching between default and active pops the icon, and a new count
+/// slides in.
 class ReactionButton extends StatelessWidget {
   const ReactionButton({
     super.key,
@@ -62,10 +64,22 @@ class ReactionButton extends StatelessWidget {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     else
-                      Icon(
-                        active ? activeIcon : icon,
-                        size: 18,
-                        color: active ? AppColors.green600 : foreground,
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 250),
+                        transitionBuilder: (child, animation) =>
+                            ScaleTransition(
+                              scale: CurvedAnimation(
+                                parent: animation,
+                                curve: Curves.easeOutBack,
+                              ),
+                              child: child,
+                            ),
+                        child: Icon(
+                          active ? activeIcon : icon,
+                          key: ValueKey(active),
+                          size: 18,
+                          color: active ? AppColors.green600 : foreground,
+                        ),
                       ),
                     const SizedBox(width: 8),
                     Text(
@@ -78,12 +92,27 @@ class ReactionButton extends StatelessWidget {
                     ),
                     if (count != null) ...[
                       const SizedBox(width: 8),
-                      Text(
-                        '$count',
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.inkSoft,
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 200),
+                        transitionBuilder: (child, animation) =>
+                            SlideTransition(
+                              position: Tween(
+                                begin: const Offset(0, 0.5),
+                                end: Offset.zero,
+                              ).animate(animation),
+                              child: FadeTransition(
+                                opacity: animation,
+                                child: child,
+                              ),
+                            ),
+                        child: Text(
+                          '$count',
+                          key: ValueKey(count),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.inkSoft,
+                          ),
                         ),
                       ),
                     ],

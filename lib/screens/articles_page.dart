@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import 'package:foodprint_mobile/models/article.dart';
 import 'package:foodprint_mobile/screens/article_detail_page.dart';
 import 'package:foodprint_mobile/screens/article_form_page.dart';
 import 'package:foodprint_mobile/services/api_service.dart';
-import 'package:foodprint_mobile/services/auth_service.dart';
+import 'package:foodprint_mobile/state/article_store.dart';
 import 'package:foodprint_mobile/theme/app_theme.dart';
 import 'package:foodprint_mobile/theme/learn_theme.dart';
 import 'package:foodprint_mobile/widgets/learn/article_card.dart';
@@ -20,9 +21,21 @@ class ArticlesPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const LearnTheme(child: _ArticlesView());
+    return LearnTheme(
+      child: ChangeNotifierProvider(
+        create: (context) => ArticleStore()..load(),
+        child: const _ArticlesView(),
+      ),
+    );
   }
 }
+
+/// From this width (tablets, phones in landscape) the cards sit in two
+/// columns.
+const double _twoColumnWidth = 720;
+
+/// The content never gets wider than this, so lines stay readable.
+const double _maxContentWidth = 1100;
 
 class _ArticlesView extends StatefulWidget {
   const _ArticlesView();
@@ -34,88 +47,45 @@ class _ArticlesView extends StatefulWidget {
 class _ArticlesViewState extends State<_ArticlesView> {
   final _searchController = TextEditingController();
 
-  /// What the list is filtered by right now (the search text only applies
-  /// once the user presses Search).
-  bool _showSaved = false;
-  String _query = '';
-  String? _category;
-  late Future<List<Article>> _articles;
-
-  bool get _hasFilters => _query.isNotEmpty || _category != null;
-
-  @override
-  void initState() {
-    super.initState();
-    _articles = _fetch();
-  }
-
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
   }
 
-  Future<List<Article>> _fetch() => _showSaved
-      ? ApiService.fetchSavedArticles(search: _query, category: _category)
-      : ApiService.fetchArticles(search: _query, category: _category);
-
-  void _reload() {
-    setState(() {
-      _articles = _fetch();
-    });
-  }
-
-  Future<void> _refresh() async {
-    _reload();
-    try {
-      await _articles;
-    } catch (_) {
-      // The FutureBuilder shows the error; nothing else to do here.
-    }
-  }
+  ArticleStore get _store => context.read<ArticleStore>();
 
   void _search() {
     FocusScope.of(context).unfocus();
-    _query = _searchController.text.trim();
-    _reload();
-  }
-
-  void _selectCategory(String? category) {
-    _category = category;
-    _reload();
+    _store.search(_searchController.text);
   }
 
   void _clearFilters() {
     _searchController.clear();
-    _query = '';
-    _category = null;
-    _reload();
+    _store.clearFilters();
   }
 
   Future<void> _showTab({required bool saved}) async {
-    if (saved == _showSaved) return;
+    if (saved == _store.showSaved) return;
     // Saved articles belong to an account.
     if (saved && !await ensureSignedIn(context)) return;
     if (!mounted) return;
-    _showSaved = saved;
-    _reload();
-  }
-
-  /// Called by the drawer after signing in or out.
-  void _onAuthChanged() {
-    if (!AuthService.isLoggedIn) _showSaved = false;
-    _reload();
+    _store.showTab(saved: saved);
   }
 
   Future<void> _openArticle(Article article) async {
+    final store = _store;
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => ArticleDetailPage(article: article),
+        // The article page shares this store, so likes, saves, comments and
+        // deletes show up in the list without loading it again.
+        builder: (context) => ChangeNotifierProvider.value(
+          value: store,
+          child: ArticleDetailPage(article: article),
+        ),
       ),
     );
-    // Likes, saves, comments or the article itself may have changed.
-    if (mounted) _reload();
   }
 
   Future<void> _write() async {
@@ -125,42 +95,50 @@ class _ArticlesViewState extends State<_ArticlesView> {
       MaterialPageRoute(builder: (context) => const ArticleFormPage()),
     );
     if (!mounted) return;
-    if (created == null) {
-      _reload(); // the user may have just signed in
-      return;
-    }
+    // A new article, or the user may have just signed in.
+    _store.load();
+    if (created == null) return;
     showLearnMessage(context, 'Article published.');
     await _openArticle(created);
   }
 
   @override
   Widget build(BuildContext context) {
+    final store = context.watch<ArticleStore>();
     return Scaffold(
       appBar: AppBar(title: const Text('Educational Hub')),
-      drawer: LeftDrawer(onAuthChanged: _onAuthChanged),
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        child: FutureBuilder<List<Article>>(
-          future: _articles,
-          builder: (context, snapshot) => CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-                sliver: SliverToBoxAdapter(child: _buildHeader()),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-                sliver: _buildResults(snapshot),
-              ),
-            ],
-          ),
-        ),
+      drawer: LeftDrawer(onAuthChanged: store.onAuthChanged),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final columns = width >= _twoColumnWidth ? 2 : 1;
+          final side = width > _maxContentWidth + 40
+              ? (width - _maxContentWidth) / 2
+              : 20.0;
+          return RefreshIndicator(
+            onRefresh: store.load,
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(side, 20, side, 0),
+                  sliver: SliverToBoxAdapter(
+                    child: _buildHeader(store, wide: columns > 1),
+                  ),
+                ),
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(side, 16, side, 32),
+                  sliver: _buildResults(store, columns),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(ArticleStore store, {required bool wide}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -178,12 +156,23 @@ class _ArticlesViewState extends State<_ArticlesView> {
           style: LearnText.small,
         ),
         const SizedBox(height: 16),
-        FilledButton(onPressed: _write, child: const Text('Write an article')),
+        // Full width on phones, like the website's mobile layout.
+        Align(
+          alignment: Alignment.centerLeft,
+          widthFactor: wide ? null : 1,
+          child: SizedBox(
+            width: wide ? null : double.infinity,
+            child: FilledButton(
+              onPressed: _write,
+              child: const Text('Write an article'),
+            ),
+          ),
+        ),
         const SizedBox(height: 24),
         Align(
           alignment: Alignment.centerLeft,
           child: _HubTabs(
-            showSaved: _showSaved,
+            showSaved: store.showSaved,
             onChanged: (saved) => _showTab(saved: saved),
           ),
         ),
@@ -193,27 +182,30 @@ class _ArticlesViewState extends State<_ArticlesView> {
           onSearch: _search,
           onClear: () {
             _searchController.clear();
-            if (_query.isNotEmpty) {
+            if (store.query.isNotEmpty) {
               _search();
             } else {
               setState(() {}); // hide the clear button
             }
           },
-          onChanged: () => setState(() {}),
+          onChanged: (text) {
+            setState(() {}); // show or hide the clear button
+            store.searchAsYouType(text);
+          },
         ),
         const SizedBox(height: 16),
-        _TopicChips(selected: _category, onSelected: _selectCategory),
+        _TopicChips(selected: store.category, onSelected: store.selectCategory),
         const SizedBox(height: 16),
         const Divider(),
       ],
     );
   }
 
-  Widget _buildResults(AsyncSnapshot<List<Article>> snapshot) {
-    final loading = snapshot.connectionState != ConnectionState.done;
+  Widget _buildResults(ArticleStore store, int columns) {
+    final articles = store.articles;
 
     // While reloading, keep showing the last list instead of a spinner.
-    if (loading && !snapshot.hasData) {
+    if (articles == null && store.error == null) {
       return const SliverToBoxAdapter(
         child: Padding(
           padding: EdgeInsets.symmetric(vertical: 48),
@@ -221,20 +213,25 @@ class _ArticlesViewState extends State<_ArticlesView> {
         ),
       );
     }
-    if (!loading && snapshot.hasError) {
-      return SliverToBoxAdapter(child: _buildError(snapshot.error!));
+    if (!store.loading && store.error != null) {
+      return SliverToBoxAdapter(child: _buildError(store));
+    }
+    if (articles == null) {
+      return const SliverToBoxAdapter(child: SizedBox.shrink());
+    }
+    if (articles.isEmpty) {
+      return SliverToBoxAdapter(child: _buildEmpty(store));
     }
 
-    final articles = snapshot.data!;
-    if (articles.isEmpty) {
-      return SliverToBoxAdapter(child: _buildEmpty());
-    }
+    Widget card(Article article) =>
+        ArticleCard(article: article, onTap: () => _openArticle(article));
+
     return SliverList.list(
       children: [
         Row(
           children: [
             Text(plural(articles.length, 'article'), style: LearnText.small),
-            if (loading) ...[
+            if (store.loading) ...[
               const SizedBox(width: 12),
               const SizedBox(
                 width: 14,
@@ -244,34 +241,52 @@ class _ArticlesViewState extends State<_ArticlesView> {
             ],
           ],
         ),
-        for (final article in articles) ...[
+        for (var i = 0; i < articles.length; i += columns) ...[
           const SizedBox(height: 16),
-          ArticleCard(article: article, onTap: () => _openArticle(article)),
+          if (columns == 1)
+            card(articles[i])
+          else
+            // Two cards side by side, as tall as the taller one.
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: card(articles[i])),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: i + 1 < articles.length
+                        ? card(articles[i + 1])
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+            ),
         ],
       ],
     );
   }
 
-  Widget _buildError(Object error) {
-    if (error is ApiException && error.needsLogin && _showSaved) {
+  Widget _buildError(ArticleStore store) {
+    final error = store.error!;
+    if (error is ApiException && error.needsLogin && store.showSaved) {
       return LearnStateView(
         title: 'Log in to see your saved articles',
         message: 'Saved articles are kept in your FoodPrint account.',
         actionLabel: 'Log in',
         onAction: () async {
-          if (await ensureSignedIn(context) && mounted) _reload();
+          if (await ensureSignedIn(context) && mounted) store.load();
         },
       );
     }
     return LearnStateView.error(
       error: error,
       title: "Couldn't load articles",
-      onRetry: _reload,
+      onRetry: store.load,
     );
   }
 
-  Widget _buildEmpty() {
-    if (_hasFilters) {
+  Widget _buildEmpty(ArticleStore store) {
+    if (store.hasFilters) {
       return LearnStateView(
         title: 'No articles match your search',
         message: 'Try another word or topic, or clear the filters.',
@@ -279,7 +294,7 @@ class _ArticlesViewState extends State<_ArticlesView> {
         onAction: _clearFilters,
       );
     }
-    if (_showSaved) {
+    if (store.showSaved) {
       return LearnStateView(
         title: "You haven't saved any articles yet",
         message: 'Tap Save on an article to keep it here for later.',
@@ -361,7 +376,7 @@ class _SearchBar extends StatelessWidget {
   final TextEditingController controller;
   final VoidCallback onSearch;
   final VoidCallback onClear;
-  final VoidCallback onChanged;
+  final ValueChanged<String> onChanged;
 
   static const _pillBorder = OutlineInputBorder(
     borderRadius: BorderRadius.all(Radius.circular(999)),
@@ -377,7 +392,7 @@ class _SearchBar extends StatelessWidget {
             controller: controller,
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => onSearch(),
-            onChanged: (_) => onChanged(),
+            onChanged: onChanged,
             style: LearnText.input,
             decoration: InputDecoration(
               hintText: 'Search articles',
