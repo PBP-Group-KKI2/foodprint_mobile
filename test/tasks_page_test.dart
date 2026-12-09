@@ -217,7 +217,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.widgetWithText(AppBar, 'Task Dispatch'), findsOneWidget);
-      expect(find.text('Sign in required'), findsOneWidget);
+      expect(find.text('Log in required'), findsOneWidget);
       expect(server.requests, isEmpty);
     });
   });
@@ -228,9 +228,9 @@ void main() {
     final server = FakeServer();
     await withServer(server, () async {
       await pumpTasks(tester);
-      expect(find.text('Sign in required'), findsOneWidget);
+      expect(find.text('Log in required'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
       await tester.pumpAndSettle();
       await signInThroughForm(tester);
 
@@ -310,10 +310,10 @@ void main() {
       server.tokenRevoked = true;
       await pumpTasks(tester);
 
-      expect(find.text('Sign in again'), findsWidgets);
+      expect(find.text('Log in again'), findsWidgets);
       expect(AuthService.isLoggedIn, isFalse);
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign in').first);
+      await tester.tap(find.widgetWithText(FilledButton, 'Log in').first);
       await tester.pumpAndSettle();
       await signInThroughForm(tester);
 

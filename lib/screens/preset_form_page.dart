@@ -86,7 +86,7 @@ class _PresetFormPageState extends State<PresetFormPage> {
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.needsLogin ? 'Please sign in to view saved presets.' : e.message;
+        _error = e.needsLogin ? 'Please log in to view saved presets.' : e.message;
       });
     } finally {
       if (mounted) setState(() => _submitting = false);

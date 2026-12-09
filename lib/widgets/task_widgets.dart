@@ -139,14 +139,14 @@ class TaskErrorView extends StatelessWidget {
       if (!AuthService.isLoggedIn) {
         return MessageView(
           icon: Icons.lock_outline,
-          title: 'Sign in again',
-          message: 'Your sign-in has expired. Sign in to continue.',
+          title: 'Log in again',
+          message: 'Your session has expired. Log in to continue.',
           action: FilledButton.icon(
             onPressed: () async {
               if (await signInForTasks(context)) (onSignedIn ?? onRetry)();
             },
             icon: const Icon(Icons.login),
-            label: const Text('Sign in'),
+            label: const Text('Log in'),
           ),
         );
       }

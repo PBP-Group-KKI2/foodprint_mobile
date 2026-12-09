@@ -140,7 +140,7 @@ class _ProfilePageState extends State<ProfilePage> {
             TextButton.icon(
               onPressed: _openLogin,
               icon: const Icon(Icons.login),
-              label: const Text('Sign in'),
+              label: const Text('Log in'),
             )
           else
           IconButton(

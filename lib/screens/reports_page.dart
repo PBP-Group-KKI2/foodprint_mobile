@@ -178,7 +178,7 @@ class _ReportsPageState extends State<ReportsPage> {
             )
           else
             IconButton(
-              tooltip: 'Sign in',
+              tooltip: 'Log in',
               icon: const Icon(Icons.login),
               onPressed: _signIn,
             ),

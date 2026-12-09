@@ -120,9 +120,14 @@ class ApiService {
     if (code == 400) {
       final fieldErrors = fieldErrorsFrom(_decode(response));
       if (fieldErrors.isNotEmpty) {
+        // The server's "detail" is the first problem in plain words, for
+        // screens that show one message instead of marking each field.
+        final detail = _decode(response);
         throw ApiValidationException(
           fieldErrors['non_field_errors'] ??
-              'Please fix the highlighted fields.',
+              (detail is Map && detail['detail'] is String
+                  ? detail['detail'] as String
+                  : 'Please fix the highlighted fields.'),
           fieldErrors,
         );
       }

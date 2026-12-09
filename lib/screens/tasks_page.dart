@@ -88,14 +88,14 @@ class _TasksPageState extends State<TasksPage> {
         body: !signedIn
             ? MessageView(
                 icon: Icons.lock_outline,
-                title: 'Sign in required',
+                title: 'Log in required',
                 message:
-                    'Task Dispatch is for officials. Sign in with your '
+                    'Task Dispatch is for officials. Log in with your '
                     'official account to claim and manage collection tasks.',
                 action: FilledButton.icon(
                   onPressed: _signIn,
                   icon: const Icon(Icons.login),
-                  label: const Text('Sign in'),
+                  label: const Text('Log in'),
                 ),
               )
             : !canDispatch
@@ -108,7 +108,7 @@ class _TasksPageState extends State<TasksPage> {
                 action: OutlinedButton.icon(
                   onPressed: _switchAccount,
                   icon: const Icon(Icons.switch_account_outlined),
-                  label: const Text('Sign in with another account'),
+                  label: const Text('Log in with another account'),
                 ),
               )
             : TabBarView(
