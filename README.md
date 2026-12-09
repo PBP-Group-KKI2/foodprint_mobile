@@ -27,7 +27,7 @@ This repository holds the Flutter mobile app. It talks to the existing FoodPrint
 | Reporting & Mapping | Waste Reports | Lists waste reports as cards or as severity-coloured pins on an OpenStreetMap map, with search and type/severity/status filters. Signed-in users can post a report (pick the spot on the map; city and district fill in automatically) and edit or delete their own. Staff can manage any report. |
 | Profile | Profile | Shows the signed-in user's username, role, email, points and rank. The email and rank visibility can be updated. |
 | Reward System | Rewards | Shows points, current rank, the next rank, the points still needed, and the points earned per report. Rank visibility can be toggled. |
-| Educational Hub | Educational Hub | Lists articles with category, excerpt, author, likes, comments and views. Articles can be created, edited, deleted, liked, saved and commented on. |
+| Educational Hub | Educational Hub | Lists articles as cards, with All/Saved tabs, search and a topic filter. An article page shows the full text, Like and Save buttons, and the comments. Signed-in users can like, save, comment and write articles; authors (and staff) can edit or delete their own. Uses the website's look (Manrope font, pill buttons, dashed empty states). |
 | Analytics & Dashboards | Analytics | Shows total and resolved reports, broken down by waste type, severity and city. Users can save their own filter presets. |
 | Task Dispatch | Task Dispatch | Lets officials see unclaimed reports, then claim, update, close or release collection tasks. |
 
@@ -79,7 +79,8 @@ The Django project now has a REST API under `/api/v1/`. It is built with Django 
 | | `GET, PUT, PATCH, DELETE /api/v1/learn/articles/<id>/` | Anyone can read. Only the author or staff can change. |
 | | `POST /api/v1/learn/articles/<id>/like/` | Signed in |
 | | `POST /api/v1/learn/articles/<id>/favorite/` | Signed in |
-| | `GET, POST /api/v1/learn/articles/<id>/comments/` | Anyone can read. Only signed-in users can comment. |
+| | `GET, POST /api/v1/learn/articles/<id>/comments/` | Anyone can read. Only signed-in users can comment (same duplicate check and cooldown as the website). |
+| | `GET /api/v1/learn/articles/saved/` (`?q=`, `?category=`) | Signed in, own saved articles only |
 | Analytics & Dashboards | `GET /api/v1/analytics/summary/` (`?preset=`) | Anyone |
 | | `GET, POST /api/v1/analytics/presets/` | Signed in, own presets only |
 | | `GET, PUT, PATCH, DELETE /api/v1/analytics/presets/<id>/` | Signed in, own presets only |
@@ -94,8 +95,9 @@ The browsable API is available in a web browser at `/api/v1/...`. You can sign i
 
 ### Current limitations
 
-- Signing in from the mobile app is not built yet. The Profile, Rewards and Task Dispatch pages therefore show a "Sign in required" message. Visitor pages (Waste Reports, Educational Hub, Analytics) already show live data.
-- The pages are read-only for now. The create, edit and delete endpoints exist and are tested on the Django side, but their forms will be added in later milestones.
+- Signing in works from the drawer's **Log in** item and from the Waste Reports and Educational Hub pages. The token is kept in memory, so restarting the app signs you out.
+- The Profile, Rewards, Task Dispatch and Analytics preset endpoints still accept only website sessions, so those pages show "Sign in required" until they also accept the mobile token.
+- Waste Reports and Educational Hub can create, edit and delete from the app. The other modules are still read-only in the app.
 
 ---
 
@@ -137,5 +139,7 @@ flutter test
 ## Links
 
 - **Figma (mobile design):** _to be added_
+  - Educational Hub (mobile screens, page "03 — Final UI"): https://www.figma.com/design/YhBHWR2GkBsFA9nxRpUpa3/Design-System-%7C-FoodPrint?node-id=149-1171
+  - Educational Hub (clickable flow, page "04 — Prototype & Flows"): https://www.figma.com/design/YhBHWR2GkBsFA9nxRpUpa3/Design-System-%7C-FoodPrint?node-id=152-3593
   - Website design system: https://www.figma.com/design/YhBHWR2GkBsFA9nxRpUpa3/Design-System-%7C-FoodPrint?m=auto&t=FHjPyd1u4x7syHwU-1
 - **APK download:** _to be added_
