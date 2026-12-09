@@ -1,5 +1,6 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
+import 'package:foodprint_mobile/screens/login_page.dart';
 import 'package:foodprint_mobile/services/api_service.dart';
 import 'package:foodprint_mobile/theme/app_theme.dart';
 
@@ -20,11 +21,7 @@ class EmptyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _MessageView(
-      icon: icon,
-      title: 'Nothing here yet',
-      message: message,
-    );
+    return MessageView(icon: icon, title: 'Nothing here yet', message: message);
   }
 }
 
@@ -38,15 +35,20 @@ class ErrorView extends StatelessWidget {
   Widget build(BuildContext context) {
     final error = this.error;
     if (error is ApiException && error.needsLogin) {
-      return const _MessageView(
+      return MessageView(
         icon: Icons.lock_outline,
-        title: 'Sign in required',
+        title: 'Log in required',
         message:
             'This page shows data from your FoodPrint account. '
-            'Signing in from the mobile app is not available yet.',
+            'Log in to see it.',
+        action: FilledButton.icon(
+          onPressed: () => _logIn(context),
+          icon: const Icon(Icons.login),
+          label: const Text('Log in'),
+        ),
       );
     }
-    return _MessageView(
+    return MessageView(
       icon: Icons.cloud_off_outlined,
       title: 'Something went wrong',
       message: error is ApiException
@@ -59,10 +61,20 @@ class ErrorView extends StatelessWidget {
       ),
     );
   }
+
+  /// Opens the login page and reloads this page once the user is signed in.
+  Future<void> _logIn(BuildContext context) async {
+    final signedIn = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (context) => const LoginPage()),
+    );
+    if (signedIn == true) onRetry();
+  }
 }
 
-class _MessageView extends StatelessWidget {
-  const _MessageView({
+class MessageView extends StatelessWidget {
+  const MessageView({
+    super.key,
     required this.icon,
     required this.title,
     required this.message,
