@@ -209,6 +209,23 @@ class ApiService {
     return data as Map<String, dynamic>;
   }
 
+    static Future<Map<String, dynamic>> requestRegister(
+    String username,
+    String email,
+    String password, {
+      String role = 'USERS',
+    }
+  ) async {
+    final data = await _post('/api/v1/auth/register/', {
+      'username': username,
+      'email': email,
+      'password': password,
+      'role': role,
+    }, token: '');
+    return data as Map<String, dynamic>;
+  }
+
+
   static Future<void> requestLogout(String token) async {
     await _post('/api/v1/auth/logout/', const {}, token: token);
   }
@@ -240,7 +257,7 @@ class ApiService {
   static Future<void> deleteReport(int id) =>
       _delete('/api/v1/reports/$id/');
 
-  // ---------------- Other modules ----------------
+    // ---------------- Other modules ----------------
 
   static Future<List<Article>> fetchArticles() =>
       _getList('/api/v1/learn/articles/', Article.fromJson);
@@ -250,37 +267,6 @@ class ApiService {
 
   static Future<UserProfile> fetchProfile() async =>
       UserProfile.fromJson(await _get('/api/v1/profile/'));
-
-    static Future<dynamic> _patch(String path, Map<String, dynamic> body) async {
-    final http.Response response;
-    try {
-      response = await http
-          .patch(
-            Uri.parse('$baseUrl$path'),
-            headers: {
-              'Accept': 'application/json',
-              'Content-Type': 'application/json',
-            },
-            body: jsonEncode(body),
-          )
-          .timeout(const Duration(seconds: 10));
-    } on http.ClientException {
-      throw const ApiException(
-        0,
-        'Cannot reach the FoodPrint server at $baseUrl.',
-      );
-    } on TimeoutException {
-      throw const ApiException(
-        0,
-        'The FoodPrint server took too long to answer.',
-      );
-    }
-
-    if (response.statusCode != 200) {
-      throw ApiException(response.statusCode, _errorMessage(response));
-    }
-    return jsonDecode(utf8.decode(response.bodyBytes));
-  }
 
   static Future<UserProfile> updateProfile({
     String? email,
@@ -302,3 +288,4 @@ class ApiService {
   static Future<List<CollectionTask>> fetchMyTasks() =>
       _getList('/api/v1/tasks/', CollectionTask.fromJson);
 }
+
