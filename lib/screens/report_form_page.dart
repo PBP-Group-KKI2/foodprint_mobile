@@ -2,6 +2,7 @@ import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:foodprint_mobile/models/waste_report.dart';
+import 'package:foodprint_mobile/models/reward_status.dart';
 import 'package:foodprint_mobile/screens/location_picker_page.dart';
 import 'package:foodprint_mobile/services/api_service.dart';
 import 'package:foodprint_mobile/services/geocoding_service.dart';
@@ -9,9 +10,11 @@ import 'package:foodprint_mobile/theme/app_theme.dart';
 
 /// Create a report, or edit one when [report] is given. Needs a signed-in
 /// user. Pops with the saved [WasteReport].
+ValueNotifier<int> userPointsNotifier = ValueNotifier<int>(0);
+
 class ReportFormPage extends StatefulWidget {
   const ReportFormPage({super.key, this.report, this.initialLocation});
-
+  
   /// The report to edit; null means "new report".
   final WasteReport? report;
 
@@ -41,6 +44,8 @@ class _ReportFormPageState extends State<ReportFormPage> {
   Map<String, String> _serverErrors = const {};
 
   bool get _isEdit => widget.report != null;
+
+  late RewardStatus rs;
 
   @override
   void initState() {
@@ -320,7 +325,10 @@ class _ReportFormPageState extends State<ReportFormPage> {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: FilledButton.icon(
-            onPressed: _submitting ? null : _submit,
+            onPressed: () {
+              _submitting ? null : _submit;
+              addPoints(userPoints: rs.userPoints, pointsPerReport: rs.pointsPerReport);
+              },
             icon: _submitting
                 ? const SizedBox(
                     width: 18,
