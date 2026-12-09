@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:foodprint_mobile/screens/login_page.dart';
 import 'package:foodprint_mobile/services/api_service.dart';
 import 'package:foodprint_mobile/theme/app_theme.dart';
 
@@ -34,12 +35,17 @@ class ErrorView extends StatelessWidget {
   Widget build(BuildContext context) {
     final error = this.error;
     if (error is ApiException && error.needsLogin) {
-      return const MessageView(
+      return MessageView(
         icon: Icons.lock_outline,
-        title: 'Sign in required',
+        title: 'Log in required',
         message:
             'This page shows data from your FoodPrint account. '
-            'Signing in from the mobile app is not available yet.',
+            'Log in to see it.',
+        action: FilledButton.icon(
+          onPressed: () => _logIn(context),
+          icon: const Icon(Icons.login),
+          label: const Text('Log in'),
+        ),
       );
     }
     return MessageView(
@@ -54,6 +60,15 @@ class ErrorView extends StatelessWidget {
         label: const Text('Try again'),
       ),
     );
+  }
+
+  /// Opens the login page and reloads this page once the user is signed in.
+  Future<void> _logIn(BuildContext context) async {
+    final signedIn = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (context) => const LoginPage()),
+    );
+    if (signedIn == true) onRetry();
   }
 }
 
