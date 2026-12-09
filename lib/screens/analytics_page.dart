@@ -70,7 +70,11 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
     return summary;
   }
 
-  void _reloadSummary() => setState(() => _summary = _fetchSummary());
+  void _reloadSummary() {
+    setState(() {
+      _summary = _fetchSummary();
+    });
+  }
 
   Future<void> _loadPresets() async {
     if (!AuthService.isLoggedIn) {
