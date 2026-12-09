@@ -234,7 +234,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).first, 'reader');
       await tester.enterText(find.byType(TextFormField).last, 'secret');
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
       await tester.pumpAndSettle();
 
       expect(find.byType(LoginPage), findsNothing);
