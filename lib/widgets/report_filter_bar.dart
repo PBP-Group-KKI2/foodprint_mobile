@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import 'package:foodprint_mobile/models/report_filters.dart';
 import 'package:foodprint_mobile/models/waste_report.dart';

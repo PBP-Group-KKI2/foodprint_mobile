@@ -1,5 +1,5 @@
 import 'package:latlong2/latlong.dart' show LatLng;
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import 'package:foodprint_mobile/models/waste_report.dart';
 import 'package:foodprint_mobile/models/reward_status.dart';

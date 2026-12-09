@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'package:foodprint_mobile/main.dart';
 import 'package:foodprint_mobile/modules.dart';
+import 'package:foodprint_mobile/widgets/learn/learn_state_view.dart';
 import 'package:foodprint_mobile/widgets/state_views.dart';
 
 void main() {
@@ -15,7 +16,8 @@ void main() {
     }
   });
 
-  for (final module in appModules) {
+  // Task Dispatch asks to sign in first; tasks_page_test.dart checks it.
+  for (final module in appModules.where((m) => m.title != 'Task Dispatch')) {
     testWidgets('drawer opens the ${module.title} page', (tester) async {
       await tester.pumpWidget(const FoodPrintApp());
 
@@ -31,7 +33,11 @@ void main() {
 
       expect(find.widgetWithText(AppBar, module.title), findsOneWidget);
       // Real HTTP calls fail inside widget tests, so each page should show its error state.
-      expect(find.byType(ErrorView), findsOneWidget);
+      // The Educational Hub uses its own styled one.
+      expect(
+        find.byWidgetPredicate((w) => w is ErrorView || w is LearnStateView),
+        findsOneWidget,
+      );
     });
   }
 
