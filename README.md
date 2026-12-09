@@ -212,18 +212,30 @@ Each member describes their own use of AI tools for the mobile app.
   - **Coding and debugging:** I worked on integrating the Educational Hub with the Django REST API, checking how data was retrieved, processed, and displayed in the app. I also investigated integration issues that appeared after merging everyone's work, including crashes caused by two different Material libraries.
   - **UI/UX and Figma:** I worked on adapting the existing FoodPrint website's design for the mobile Educational Hub. I used the group's Figma design system, created and organized the corresponding mobile frames, and checked that the designs matched the Flutter implementation.
   - **Integration and release:** I helped integrate the group's modules through GitHub pull requests, checked branch integration, worked on deploying the API, and built and tested the release APK.
+  - **Final improvements:** I used Claude Code to review the application against the grading rubric, identify gaps, and work through the improvements I selected. For the Educational Hub, I improved state management using Provider, added optimistic Like/Save interactions, search-as-you-type, double-tap to like, a two-step Write and Preview form, a tablet-friendly layout, and animations. On the Django backend, I worked on improving the API documentation, adding rate limits, standardizing error responses, and implementing a sign-up endpoint. I also contributed to app-wide improvements, including font consistency, wording, the launcher icon, and CI for the team. I reviewed and tested the changes to make sure they worked with the existing implementation.
 
 - **What I checked and fixed by hand:**
   - Made key implementation and design decisions, including using token authentication, giving the Educational Hub its own theme, and reusing the shared login page.
   - Reviewed the article interaction flow and found a bug where a guest who logged in from the article page could accidentally undo an earlier like. I helped investigate the issue and verified the fix with a regression test.
   - Reviewed Git changes and caught a formatting operation that unintentionally modified a teammate's files, which I made sure was undone.
   - Checked the implementation through tests, requests to the actual Django API, and release builds instead of relying only on generated code or explanations.
+  - Reviewed every change before it was committed, approved each commit myself, and asked for explanations when something was unclear to me (for example why `pubspec.lock` is committed, and why the iOS icon could not be tested without a full Xcode install).
+  - Deployed the API to PWS myself and tested the release APK on the emulator with my own account.
 
-- **Limitations I noticed:** AI-assisted implementation did not always account for problems that only appeared after integrating everyone's branches. I also found that its initial plans could miss existing project conventions and integration details. This meant I still needed to inspect the code, make decisions, debug issues, and verify the final application myself.
+- **Limitations I noticed:** AI-assisted implementation did not always account for problems that only appeared after integrating everyone's branches. I also found that its initial plans could miss existing project conventions and integration details. This meant I still needed to inspect the code, make decisions, debug issues, and verify the final application myself. One planned fix also turned out to be for a bug that had already been fixed, so its plans had to be checked against the actual code before acting on them.
 
 ### Muhammad Arsyad Avmeilputra — Analytics & Dashboards
 
-_To be written by Arsyad._
+**AI tool used**: Gemini (through browser)
+
+For this project, I used Gemini to help me go through the development process, specifically completing the Analytics page. The base page was already prepared, the data from Django website were successfully transfered and can be shown at the page, so my job was to implement the preset filter's CRUD feature. Compare to the Midterm Project, I acquired more assistance from Gemini in this development process since I had less experience with Flutter language.
+
+**What Gemini assist me with:**
+- Helped the ***implementation of the codes*** for the preset filter CRUD, which includes the creation of the drawer that stores the saved presets and the form used to create a preset. Also, the filtering process itself, on how it applies and how it could filter the data. 
+- Helped the ***implementation of the test files***, on how it would be and what should it test.
+- ***Debugging and determining the cause of errors*** that I can't understand by myself.
+
+The decision on how the result would be was still my decision. The codes that Gemini helped implement still get modified by me so the result would be like I initially planned. I also manually check the result to ensure that the functionality is still what I initially expected and be similiar (although not too similiar) to the Django app version. I also tried to atleast understand the flow or how the code (that Gemini helped implement) works.
 
 ### Dihya Fauzan Haryadi — Profile
 
