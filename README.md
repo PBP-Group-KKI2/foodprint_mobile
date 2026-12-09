@@ -1,11 +1,15 @@
 # FoodPrint Mobile
 
+[![Flutter checks](https://github.com/PBP-Group-KKI2/foodprint_mobile/actions/workflows/flutter.yml/badge.svg)](https://github.com/PBP-Group-KKI2/foodprint_mobile/actions/workflows/flutter.yml)
+
 **FoodPrint** is a food waste reporting and data platform. Citizens report the food waste they find around them. Officials claim and clear those reports. Organizations and local governments use the collected data to plan their actions. The app also teaches people how to sort and reduce food waste.
 
 This repository holds the Flutter mobile app. It talks to the existing FoodPrint Django website through a REST API built with Django REST Framework (DRF).
 
 - Website: https://delitha-theodora-foodprint.pws.cs.ui.ac.id
+- API documentation (Swagger): https://delitha-theodora-foodprint.pws.cs.ui.ac.id/api/docs/ (ReDoc: `/api/redoc/`)
 - Django repository: https://github.com/PBP-Group-KKI2/foodprint
+- APK download: https://github.com/PBP-Group-KKI2/foodprint_mobile/releases/latest
 
 ---
 
@@ -27,7 +31,7 @@ This repository holds the Flutter mobile app. It talks to the existing FoodPrint
 | Reporting & Mapping | Waste Reports | Lists waste reports as cards or as severity-coloured pins on an OpenStreetMap map, with search and type/severity/status filters. Signed-in users can post a report (pick the spot on the map; city and district fill in automatically) and edit or delete their own. Staff can manage any report. |
 | Profile | Profile | Shows the signed-in user's username, role, email, points and rank. The email and rank visibility can be updated. |
 | Reward System | Rewards | Shows points, current rank, the next rank, the points still needed, and the points earned per report. Rank visibility is changed on the Profile page. |
-| Educational Hub | Educational Hub | Lists articles as cards, with All/Saved tabs, search and a topic filter. An article page shows the full text, Like and Save buttons, and the comments. Signed-in users can like, save, comment and write articles; authors (and staff) can edit or delete their own. Uses the website's look (Manrope font, pill buttons, dashed empty states). |
+| Educational Hub | Educational Hub | Lists articles as cards, with All/Saved tabs, a topic filter and search as you type. An article page shows the full text, Like and Save buttons, and the comments. Signed-in users can like, save (or double-tap the article to like it), comment and write articles; authors (and staff) can edit or delete their own. Likes and saves show at once and are undone if the server refuses. Writing has two steps, Write and Preview, and asks before throwing away unsaved text. Tablets get two columns of cards. |
 | Analytics & Dashboards | Analytics | Shows total and resolved reports, broken down by waste type, severity and city. Users can save their own filter presets. |
 | Task Dispatch | Task Dispatch | Lets officials see unclaimed reports, then claim, update, close or release collection tasks. |
 
@@ -43,6 +47,37 @@ This repository holds the Flutter mobile app. It talks to the existing FoodPrint
 
 ---
 
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph app["Flutter app"]
+        screens["Module screens<br/>(lib/screens)"]
+        store["ArticleStore<br/>(Provider, Educational Hub)"]
+        api["ApiService<br/>(lib/services)"]
+        auth["AuthService<br/>(login token)"]
+        screens --> store
+        screens --> api
+        store --> api
+        auth --> api
+    end
+    subgraph web["Django website (PWS)"]
+        drf["REST API /api/v1/<br/>auth, throttling, serializers"]
+        errors["One error format<br/>(every error has detail)"]
+        docs["/api/docs/<br/>Swagger and ReDoc"]
+        db[("Database")]
+        drf --> db
+        drf --> errors
+        drf -.-> docs
+    end
+    api -- "HTTPS + JSON<br/>Authorization: Token" --> drf
+```
+
+- **One base theme** (`lib/theme/app_theme.dart`) gives every module the website's palette, the Manrope font and the same page transition.
+- **One API client** (`ApiService`) sends every request, adds the login token, and turns errors into `ApiException` / `ApiValidationException`.
+- **Shared state where it matters:** the Educational Hub keeps its articles in an `ArticleStore` (`ChangeNotifier` + `provider`). The article page reports likes, saves, comments and deletes to it, so the list is up to date when you go back without loading it again.
+- **Continuous integration:** every pull request runs `flutter analyze` and `flutter test` on GitHub Actions (`.github/workflows/flutter.yml`).
+
 ## Integration with the Django Web Service
 
 The Django project now has a REST API under `/api/v1/`. It is built with Django REST Framework, following Tutorial 07. Each Django app has these files:
@@ -54,9 +89,9 @@ The Django project now has a REST API under `/api/v1/`. It is built with Django 
 
 ### Data flow in the app
 
-1. A page starts a `Future` from `ApiService` (`lib/services/api_service.dart`) in `initState`.
+1. A page starts a `Future` from `ApiService` (`lib/services/api_service.dart`) in `initState` (the Educational Hub asks its `ArticleStore`, which calls `ApiService`).
 2. `ApiService` sends the request to the Django API with the `http` package. When the user is logged in, it adds `Authorization: Token <key>` to every request.
-   - A non-2xx response becomes an `ApiException` that carries the status code and the server's `detail` message. A `400` with field errors becomes an `ApiValidationException`, so forms can show each error under its field.
+   - A non-2xx response becomes an `ApiException` that carries the status code and the server's `detail` message. A `400` with field errors becomes an `ApiValidationException`, so forms can show each error under its field, and screens with a single message show the server's `detail`.
 3. The JSON is converted into a model class through its `fromJson` factory (`lib/models/`).
 4. A `FutureBuilder` shows one of these states:
    - a loading state;
@@ -68,7 +103,8 @@ The Django project now has a REST API under `/api/v1/`. It is built with Django 
 
 | Module | Method and path | Access |
 | :--- | :--- | :--- |
-| Mobile sign-in | `POST /api/v1/auth/login/` | Anyone. Returns a token for `Authorization: Token <key>`. |
+| Mobile sign-in | `POST /api/v1/auth/register/` | Anyone. Creates an account with the website's sign-up rules (max 20 an hour per address). |
+| | `POST /api/v1/auth/login/` | Anyone. Returns a token for `Authorization: Token <key>`. |
 | | `POST /api/v1/auth/logout/` | Signed in (token) |
 | Reporting & Mapping | `GET, POST /api/v1/reports/` | Anyone can read. Only signed-in users can create. |
 | | `GET, PUT, PATCH, DELETE /api/v1/reports/<id>/` | Anyone can read. Only the owner or staff can change. |
@@ -91,12 +127,17 @@ The Django project now has a REST API under `/api/v1/`. It is built with Django 
 | | `POST /api/v1/tasks/<id>/close/` | The task's official or staff |
 | | `POST /api/v1/tasks/<id>/release/` | The task's official or staff |
 
+Across the whole API:
+
+- **Documentation** is generated from the code with drf-spectacular: Swagger UI at [`/api/docs/`](https://delitha-theodora-foodprint.pws.cs.ui.ac.id/api/docs/), ReDoc at `/api/redoc/` and the OpenAPI schema at `/api/schema/`.
+- **Rate limits:** 300 requests a minute for guests and 1200 for signed-in users, plus stricter limits on likes, comments and sign-ups. Going over answers `429` with a `detail` message.
+- **Errors** always have a `detail` message the app can show as it is. Field errors keep DRF's `{"field": ["message"]}` shape next to it. Unexpected server errors are logged and answered as JSON `500`.
+
 The browsable API is available in a web browser at `/api/v1/...`. You can sign in to it through `/api-auth/login/`.
 
 ### Current limitations
 
 - The login token is kept in memory, so restarting the app logs you out.
-- The **Sign up** link on the login page calls `POST /api/v1/auth/register/`, which the Django API does not have yet. Accounts are created on the website for now.
 
 ---
 
@@ -132,9 +173,11 @@ flutter build apk --release
 Run the checks:
 
 ```bash
-flutter analyze
+flutter analyze --no-fatal-infos
 flutter test
 ```
+
+GitHub Actions runs the same two commands on every pull request.
 
 ---
 
@@ -145,6 +188,7 @@ flutter test
   - Educational Hub (clickable flow, page "04 — Prototype & Flows"): https://www.figma.com/design/YhBHWR2GkBsFA9nxRpUpa3/Design-System-%7C-FoodPrint?node-id=152-3593
   - Website design system: https://www.figma.com/design/YhBHWR2GkBsFA9nxRpUpa3/Design-System-%7C-FoodPrint?m=auto&t=FHjPyd1u4x7syHwU-1
 - **APK download:** https://github.com/PBP-Group-KKI2/foodprint_mobile/releases/latest
+- **API documentation:** https://delitha-theodora-foodprint.pws.cs.ui.ac.id/api/docs/
 
 ---
 
@@ -183,16 +227,63 @@ _To be written by Arsyad._
 
 ### Dihya Fauzan Haryadi — Profile
 
-_To be written by Dihya._
+- **Tools:** Google Gemini
+
+- **How I used them:**
+  - **Planning and implementation:** I used AI assistance to structure the Profile screen layout (user avatar, role badge, points/rank stats, and email details), build the Edit Profile dialog (`email`, `show_email`, and `show_rank` toggles), and create a dedicated `RegisterPage` with role selection (`USERS`, `ORGANIZATION`, `OFFICIAL`).
+  - **Coding and debugging:** I used AI to troubleshoot local environment issues, resolve `material_ui` vs. `flutter/material` localization crashes, fix CORS/authentication errors (`403 Forbidden` and `500 IntegrityError`) between Flutter Web and Django REST Framework, and wire `LoginPage` and `RegisterPage` into the token-based `AuthService` flow.
+  - **Integration and version control:** I used AI guidance to resolve Git merge conflicts with `develop`, safely stash and migrate changes across branches (`develop` to `profile`), and keep platform-generated files (`generated_plugins.cmake`, `pubspec.lock`) out of commits.
+
+- **Limitations I noticed:** AI suggestions initially used lowercase role keys and assumed a `reportcount` field from an outdated local SQLite schema, which caused database constraint and role-display mismatches until I inspected `main/models.py`, reset the local database migrations, and aligned the exact field names manually.
+
+Throughout the development, i manually checked my module code to how it is appeared in the web and looked for ways to improve the web to make it more user friendly. The use of AI is to help solving errors, conflicts, and to help with the tempo of the work with another module.
 
 ### Kenaz Shidqi Baswara — Reward System
 
-_To be written by Kenaz._
+- **Tools:** Google Gemini, VS code, GitHub, Gitbash, Powershell
 
-### Goran Adriano Tamrella — Reporting & Mapping
+- **What I Used With Them:**
+  - **Reward system logic:** Designing and wiring up the points-based reward mechanics—such as rank thresholds, fetching reward data from the API, and incrementing points when reports are submitted.
+  - **Syntax error solving:** Tracking down and fixing Dart and Flutter compiler or analyzer issues, including type mismatches, const constructor rules, missing type references, and widget return-type errors.
 
-_To be written by Goran._
+- **What I Manually Handle:**
+  - **Git push and branching:** Managing feature branches such as switching branches to keep the code clean, committing changes with a straightforward sentence, and pushing commits to the corresponding remote repository.
+  - Installing necessary dependencies for flutter project's package requirement.
+  - **Flutter analyze test:** Running static analysis and checks across the codebase to catch warnings, lint issues, and type problems before wrapping up changes.
+
+### Goran Adriano Tamrella — Reporting & Mapping and Mobile Login
+
+**Tool:** Claude (Anthropic), on claude.ai and as Claude Code in VS Code.
+
+I used Claude as a coding assistant throughout the mobile phase. Most of the Flutter code for my module, and the Django code for mobile login, was first drafted by Claude. I then applied it, tested it and integrated it into the team's codebase.
+
+**How I used it:**
+- **Code generation:** drafting the Flutter code for my Reporting & Mapping module: the report model and filters, list and map views (`flutter_map` with OpenStreetMap), filter bar, report detail page, location picker with city/district auto-fill, the create/edit form and delete flow, and the unit and widget tests.
+- **Mobile login:** drafting the token-based login on the Django side (`POST /api/v1/auth/login/`, logout, `TokenAuthentication` on the report endpoints, the `can_manage` field and its tests) and the matching Flutter side (`AuthService`, sign-in page, and `ApiService` sending the token automatically).
+- **Understanding the codebase:** reading the team's Django and Flutter repositories to see what Checkpoint 1 already had, which endpoints existed, and how other modules used my report model and card widget.
+- **Debugging and Git help:** explaining errors (a missing package in the wrong virtual environment, branch-switch conflicts, a duplicate method after a merge) and walking me through branches, pull requests, merging, and setting up the `develop` branch.
+- **Checking merges:** simulating merges between my branches and teammates' branches to find conflicts before they happened, and suggesting how to resolve them.
+
+**What I did myself:**
+- Decided what the mobile module needed to match my web module (map with pins, filters, create/edit/delete, owner/staff permissions) and asked for specific features such as dropping a pin on the map to report.
+- Applied the code, ran `flutter analyze`, `flutter test` and the Django test suite, and tested every flow by hand in Chrome against my local Django server (sign-in, posting a report, editing, deleting, filters, map view).
+- Managed my own branches and pull requests, merged my login into `feat/finalize` after getting Arsyad's approval, set up `develop` in both repositories, and moved my mobile PR there.
+- Coordinated with teammates: shared the login so other modules could use it.
 
 ### Sorush Baghertash — Task Dispatch
 
-_To be written by Sorush._
+**Tool:** Claude (Anthropic), including Claude Code in VS Code.
+
+I designed and built the Task Dispatch System module myself and used Claude as a supporting tool along the way.
+
+What I did myself:
+- Designed the module: which roles can view, claim, update, and close tasks, and how a task moves from pending to closed.
+- Planned the structure of the screens, models, and the connection between the mobile app and the Django backend.
+- Wrote and changed large parts of the implementation myself, and reviewed, adapted, and integrated every piece of AI-suggested code before it went into the project.
+- Tested all features manually and fixed the remaining bugs before each PR.
+- Handled merging and coordinated changes with my teammates.
+
+How I used AI:
+- Asking for explanations of Flutter and Django concepts I was not yet familiar with.
+- Generating drafts for some parts of the module, which I then reworked to fit my design.
+- Understanding error messages and finding possible fixes while debugging.
