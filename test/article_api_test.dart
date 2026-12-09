@@ -127,6 +127,29 @@ void main() {
     expect(sent[0].headers['Content-Type'], startsWith('application/json'));
   });
 
+  test('a validation error carries the server\'s detail message', () async {
+    await withServer(
+      (request) async => jsonResponse({
+        'detail': 'A user with that username already exists.',
+        'username': ['A user with that username already exists.'],
+      }, 400),
+      () async {
+        await expectLater(
+          ApiService.requestRegister('taken', 'a@b.co', 'compost-bin-2026'),
+          throwsA(
+            isA<ApiValidationException>()
+                .having(
+                  (e) => e.message,
+                  'message',
+                  'A user with that username already exists.',
+                )
+                .having((e) => e.fieldErrors.keys, 'fields', ['username']),
+          ),
+        );
+      },
+    );
+  });
+
   test('comment field errors become an ApiValidationException', () async {
     await signIn();
     await withServer(

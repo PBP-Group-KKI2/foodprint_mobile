@@ -1,0 +1,31 @@
+name: Flutter
+
+# Checks every pull request and every push to develop and main:
+# the code must pass the analyzer and every test.
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+
+jobs:
+  analyze-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+
+      - name: Install packages
+        run: flutter pub get
+
+      - name: Analyze
+        # Infos (style hints, deprecations) are reported but don't fail the build.
+        run: flutter analyze --no-fatal-infos
+
+      - name: Test
+        run: flutter test

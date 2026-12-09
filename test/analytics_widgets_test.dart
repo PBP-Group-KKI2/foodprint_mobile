@@ -115,9 +115,9 @@ void main() {
       );
 
       expect(find.text('New Preset'), findsNothing);
-      expect(find.text('Sign in'), findsOneWidget);
+      expect(find.text('Log in'), findsOneWidget);
 
-      await tester.tap(find.text('Sign in'));
+      await tester.tap(find.text('Log in'));
       expect(loginTapped, isTrue);
     });
 
