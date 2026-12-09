@@ -58,7 +58,7 @@ class _RewardsPageState extends State<RewardsPage> {
                         style: TextStyle(color: AppColors.green100),
                       ),
                       Text(
-                        '${rewards.points}',
+                        '${rewards.userPoints}',
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 48,
@@ -90,7 +90,7 @@ class _RewardsPageState extends State<RewardsPage> {
                       subtitle: nextRank == null
                           ? null
                           : Text(
-                              '${rewards.pointsToNextRank} more points to go',
+                              '${rewards.scoreUpperbound} more points to go',
                             ),
                     ),
                     ListTile(

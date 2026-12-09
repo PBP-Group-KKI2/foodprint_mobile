@@ -187,7 +187,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: AppColors.green600.withOpacity(0.3),
+                        color: AppColors.green600.withValues(alpha:0.3),
                         width: 3,
                       ),
                     ),
@@ -222,7 +222,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.green600.withOpacity(0.12),
+                      color: AppColors.green600.withValues(alpha:0.12),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
@@ -258,7 +258,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           Container(
                             height: 44,
                             width: 1,
-                            color: Colors.grey.withOpacity(0.3),
+                            color: Colors.grey.withValues(alpha:0.3),
                           ),
                           Expanded(
                             child: _buildStatColumn(
@@ -283,7 +283,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         leading: Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: AppColors.green600.withOpacity(0.1),
+                            color: AppColors.green600.withValues(alpha:0.1),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: const Icon(
