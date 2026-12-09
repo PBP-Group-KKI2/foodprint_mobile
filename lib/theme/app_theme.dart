@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
 // Same palette as the FoodPrint website (static/css/styles.css).
@@ -18,7 +19,20 @@ class AppColors {
   static const severityHigh = Color(0xFFB5462F);
 }
 
+/// The base theme for every module.
 final ThemeData appTheme = ThemeData(
+  // The website's typeface, bundled in assets/fonts, so every module uses
+  // the same type.
+  fontFamily: 'Manrope',
+  // One page transition everywhere: the new page fades and slides in from
+  // the right on Android (Android 15 style), the native swipe on iOS/macOS.
+  pageTransitionsTheme: const PageTransitionsTheme(
+    builders: {
+      TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+    },
+  ),
   colorScheme: ColorScheme.fromSeed(
     seedColor: AppColors.green600,
     primary: AppColors.green600,
